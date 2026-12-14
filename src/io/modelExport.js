@@ -8,7 +8,14 @@ import { download, slug } from './files.js';
 function exportables(app) {
   const wireVisible = app.car.wire.visible;
   app.car.wire.visible = false;
-  return { objects: [app.car.group, app.parts.group, app.decals.group], restore: () => { app.car.wire.visible = wireVisible; } };
+  // Se exporta la geometría y los materiales reales, sin el aspecto del estilo
+  // (contornos, tonos planos, carrocería facetada).
+  const aspecto = app.look.aspecto;
+  app.look.set({});
+  return {
+    objects: [app.car.group, app.parts.group, app.decals.group],
+    restore: () => { app.car.wire.visible = wireVisible; app.look.set(aspecto); },
+  };
 }
 
 export async function exportGLB(app) {

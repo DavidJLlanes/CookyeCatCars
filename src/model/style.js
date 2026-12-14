@@ -1,18 +1,21 @@
 import { sampleCurve } from './curves.js';
 
-// Estilo global de las carrocerías: "juguete de vinilo CookyeCat".
+// Estilos visuales de los coches.
 //
-// Las bases (./bases/) describen coches con proporciones normales. Este
-// estilo las transforma al cargarlas: más cortas, con voladizos mínimos,
-// ruedas grandes, aletas musculosas, secciones redondas y gruesas, habitáculo
-// tipo burbuja, colores de caramelo y ojos de gato. Todo el aspecto se ajusta
-// aquí, sin tocar las bases ni el generador.
+// Las bases (./bases/) describen coches con proporciones normales. Un estilo
+// las transforma al cargarlas y decide cómo se pintan. Cada estilo tiene:
+// - nombre: texto del selector del panel.
+// - forma: cómo cambian las proporciones (null = las de la base tal cual).
+//   Significado de cada valor en FORMA_JUGUETE.
+// - colores / faros / pilotos: color y luces de serie de cada base.
+// - aspecto: cómo se pinta (lo aplica core/Look.js): toon (sombreado por
+//   tonos planos), contorno (grosor del contorno negro, m), facetado (caras
+//   planas, low-poly), pintura, llantas y entorno por defecto.
 //
-// Para cambiar de estilo: cambia los valores de STYLE (o pon STYLE = null en
-// stylize para volver a las proporciones normales).
+// Para añadir un estilo: una entrada en STYLES; aparece sola en el panel.
 
-export const STYLE = {
-  nombre: 'Juguete CookyeCat',
+/** Proporciones de juguete: corto, ruedas grandes, formas redondas. */
+export const FORMA_JUGUETE = {
   largo: 0.9, // el coche entero, más corto
   voladizo: 0.85, // morro y zaga respecto a las ruedas
   rueda: 1.16, // radio de rueda
@@ -32,13 +35,47 @@ export const STYLE = {
     baseHabitaculo: 0.76,
     bombeo: 0.075,
   },
-  colores: {
-    compacto: '#ff7b2e', berlina: '#ef3054', familiar: '#1fb5a8', coupe: '#ffc21a',
-    deportivo: '#ff3b8d', monovolumen: '#7c5cff', suv: '#2f80ff', pickup: '#66c22e',
-  },
-  faros: { compacto: 'gato', berlina: 'gato', coupe: 'gato', deportivo: 'gato', familiar: 'redondeado', monovolumen: 'gato' },
-  pilotos: { compacto: 'huella', monovolumen: 'huella', familiar: 'huella', suv: 'huella' },
 };
+
+const CARAMELO = {
+  compacto: '#ff7b2e', berlina: '#ef3054', familiar: '#1fb5a8', coupe: '#ffc21a',
+  deportivo: '#ff3b8d', monovolumen: '#7c5cff', suv: '#2f80ff', pickup: '#66c22e',
+};
+const PASTEL = {
+  compacto: '#ffb38a', berlina: '#ff8fa3', familiar: '#7fd8cf', coupe: '#ffe08a',
+  deportivo: '#ff9ccc', monovolumen: '#b8a6ff', suv: '#8fbaff', pickup: '#b5e48c',
+};
+const OJOS_GATO = { compacto: 'gato', berlina: 'gato', coupe: 'gato', deportivo: 'gato', familiar: 'redondeado', monovolumen: 'gato' };
+const HUELLAS = { compacto: 'huella', monovolumen: 'huella', familiar: 'huella', suv: 'huella' };
+
+export const STYLES = {
+  juguete: {
+    nombre: 'Juguete CookyeCat',
+    forma: FORMA_JUGUETE,
+    colores: CARAMELO, faros: OJOS_GATO, pilotos: HUELLAS,
+    aspecto: { pintura: 'brillo', llantas: 'juguete' },
+  },
+  comic: {
+    nombre: 'Cómic (cel-shading)',
+    forma: FORMA_JUGUETE,
+    colores: CARAMELO, faros: OJOS_GATO, pilotos: HUELLAS,
+    aspecto: { toon: true, contorno: 0.018, pintura: 'brillo', llantas: 'juguete', entorno: 'estudioClaro' },
+  },
+  lowpoly: {
+    nombre: 'Low-poly facetado',
+    forma: { ...FORMA_JUGUETE, rueda: 1.1, aletas: 0.04 },
+    colores: PASTEL, faros: OJOS_GATO, pilotos: HUELLAS,
+    aspecto: { facetado: true, pintura: 'satinado', llantas: 'juguete' },
+  },
+  realista: {
+    nombre: 'Realista',
+    forma: null,
+    colores: {}, faros: {}, pilotos: {},
+    aspecto: { pintura: 'metalizado', llantas: 'cincoRadios' },
+  },
+};
+
+export const DEFAULT_STYLE = 'comic';
 
 /** Remapa t para acortar los voladizos sin mover el centro del coche. */
 function remap(ejes, k) {
@@ -50,8 +87,15 @@ function remap(ejes, k) {
 const mapCurve = (curve, f, g = (v) => v) => curve.map(([t, v]) => [f(t), g(v)]);
 
 /** Devuelve una copia de la base con el estilo aplicado. */
-export function stylize(base, S = STYLE) {
-  if (!S) return base;
+export function stylize(base, estilo = STYLES[DEFAULT_STYLE]) {
+  const S = estilo.forma;
+  const colorOnly = {
+    ...base,
+    color: estilo.colores[base.id] ?? base.color,
+    frontal: { ...base.frontal, ...(estilo.faros[base.id] ? { faros: estilo.faros[base.id] } : {}) },
+    trasera: { ...base.trasera, ...(estilo.pilotos[base.id] ? { pilotos: estilo.pilotos[base.id] } : {}) },
+  };
+  if (!S) return colorOnly;
   const f = remap(base.ruedas.ejes, S.voladizo);
   const largo = base.largo * S.largo;
   const radio = base.ruedas.radio * S.rueda;
@@ -59,7 +103,7 @@ export function stylize(base, S = STYLE) {
   const b = {
     ...base,
     largo,
-    color: S.colores[base.id] ?? base.color,
+    color: colorOnly.color,
     semiAncho: mapCurve(base.semiAncho, f, (v) => v * S.ancho),
     bajos: mapCurve(base.bajos, f),
     habitaculo: mapCurve(base.habitaculo, f, (v) => v * S.habitaculo),
@@ -71,12 +115,12 @@ export function stylize(base, S = STYLE) {
     frontal: {
       ...base.frontal,
       inclinacion: (base.frontal?.inclinacion ?? 0.16) + S.inclinacion,
-      ...(S.faros[base.id] ? { faros: S.faros[base.id] } : {}),
+      ...(colorOnly.frontal.faros ? { faros: colorOnly.frontal.faros } : {}),
     },
     trasera: {
       ...base.trasera,
       inclinacion: (base.trasera?.inclinacion ?? 0.12) + S.inclinacion,
-      ...(S.pilotos[base.id] ? { pilotos: S.pilotos[base.id] } : {}),
+      ...(colorOnly.trasera.pilotos ? { pilotos: colorOnly.trasera.pilotos } : {}),
     },
     ...(base.lona ? { lona: base.lona.map(f) } : {}),
   };

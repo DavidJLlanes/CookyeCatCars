@@ -4,6 +4,7 @@ Diseñador de coches 3D en el navegador. Partes de una de las ocho bases (compac
 
 ## Uso
 
+- **Estilo** (carpeta Coche): cómic con contorno negro y tonos planos (por defecto), juguete de vinilo, low-poly facetado o realista. Cambia proporciones, colores, faros (ojos de gato) y pilotos (huellas) de todas las bases.
 - Haz clic en un **punto azul** y arrastra sus flechas para deformar esa zona. Hay 49 puntos: morro, capó y su borde, paragolpes y faldones, parabrisas, pilares A y C, techo delantero, central, trasero y lateral, luneta, maletero, aletas, pasos de rueda, esquinas, puertas, cintura, taloneras y bajos.
 - Con **Simetría** activada, el punto gemelo del otro lado (naranja claro) se mueve en espejo, y los puntos centrales solo se mueven en el plano central.
 - **Radio de influencia**: cuánta superficie arrastra cada punto. **Proporciones**: estira el coche entero.
@@ -46,14 +47,14 @@ npm run build    # genera dist/
 ```
 src/
   main.js                arranque
-  core/                  App (une los módulos), Viewport (escena y bucle), EventBus,
+  core/                  App (une los módulos), Viewport (escena y bucle), EventBus, Look (aspecto del estilo),
                          environments.js (entornos de luz), studio.js (estudio reflejado y suelo),
                          device.js (táctil y pantalla compacta)
   model/
     bases/               una base por archivo + index.js (formato documentado ahí)
     bodyGenerator.js     genera la malla simétrica de una base y su marco de medidas
     controlPoints.js     lista declarativa de los puntos de deformación
-    style.js             estilo global «juguete CookyeCat» que transforma las bases al cargarlas
+    style.js             estilos visuales (cómic, juguete, low-poly, realista): proporciones, colores y aspecto
     curves.js            interpolación de perfiles
     wheels.js            neumático y diseños de llanta (RIM_STYLES)
     materials.js         materiales compartidos y acabados de las piezas
@@ -95,7 +96,7 @@ src/
 Cómo ampliar sin tocar el resto:
 
 - **Nueva base**: un archivo en `src/model/bases/` e importarlo en `index.js`.
-- **Cambiar el estilo de todos los coches** (proporciones, ruedas, redondez, colores, ojos de gato): `STYLE` en `src/model/style.js`.
+- **Nuevo estilo visual** (proporciones, ruedas, redondez, colores, luces y aspecto): una entrada en `STYLES` de `src/model/style.js`; aparece sola en el selector. Los efectos de aspecto (tonos planos, contorno, facetado) están en `src/core/Look.js`.
 - **Nueva pieza**: un objeto en cualquier archivo de `src/parts/definitions/` (aparece sola en el panel). Con `ranura` decide a qué sustituye.
 - **Nuevo faro o piloto 3D**: una entrada `lampPart(...)` en `src/parts/definitions/faros.js`.
 - **Nuevo paragolpes**: una entrada `bumper(...)` en `src/parts/definitions/paragolpes.js` (perfil, altura y extras).

@@ -97,6 +97,64 @@ export class CarModel {
   }
 
   /**
+   * Carrocería facetada (estilo low-poly): una malla de pocas caras que usa
+   * los mismos vértices que la carrocería, así sigue la deformación sola.
+   * paso: [cada cuántos anillos, cada cuántos vértices de la vuelta].
+   */
+  setFaceted(on, paso = [9, 4]) {
+    if (on && !this.faceted) {
+      const { rings, RING, cats, frontCenter, rearCenter } = this.body.geometry.userData.layout;
+      const [sr, sk] = paso;
+      const rs = [];
+      for (let r = 0; r < rings - 1; r += sr) rs.push(r);
+      rs.push(rings - 1);
+      const ks = [];
+      for (let k = 0; k < RING; k += sk) ks.push(k);
+      const half = RING / 2;
+      const hi = (k) => (k <= half ? k : RING - k);
+      const byMat = new Map();
+      const push = (m, ...v) => { if (!byMat.has(m)) byMat.set(m, []); byMat.get(m).push(...v); };
+      for (let i = 0; i < rs.length - 1; i++) {
+        for (let j = 0; j < ks.length; j++) {
+          const k0 = ks[j], k1 = ks[(j + 1) % ks.length];
+          const a = rs[i] * RING + k0, b = rs[i] * RING + k1, c = rs[i + 1] * RING + k0, d = rs[i + 1] * RING + k1;
+          // Material del centro del cuadrilátero (evita bandas de bajos sobre la pintura).
+          const mid = rs[i] + Math.floor((rs[i + 1] - rs[i]) / 2);
+          const kRef = hi(k0) < hi(k1) ? k0 + Math.floor(sk / 2) : k1 - Math.floor(sk / 2);
+          push(cats[mid * RING + ((kRef + RING) % RING)], a, c, b, b, c, d);
+        }
+      }
+      for (const [ring, center, dir] of [[0, frontCenter, 1], [rings - 1, rearCenter, -1]]) {
+        for (let j = 0; j < ks.length; j++) {
+          const a = ring * RING + ks[j], b = ring * RING + ks[(j + 1) % ks.length];
+          if (dir > 0) push(0, center, a, b); else push(0, center, b, a);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', this.body.geometry.attributes.position);
+      const idx = [];
+      for (const [m, list] of byMat) {
+        geo.addGroup(idx.length, list.length, m);
+        idx.push(...list);
+      }
+      geo.setIndex(idx);
+      geo.computeBoundingSphere();
+      this.faceted = new THREE.Mesh(geo, this.materials.carroceria);
+      this.faceted.castShadow = true;
+      this.faceted.receiveShadow = true;
+      this.faceted.raycast = () => {}; // se edita sobre la carrocería real
+      this.group.add(this.faceted);
+    }
+    if (!on && this.faceted) {
+      this.group.remove(this.faceted);
+      this.faceted.geometry.setIndex(null);
+      this.faceted = null;
+    }
+    // La carrocería real sigue ahí (raycast, deformación), pero no se pinta.
+    this.body.material = on ? this.hiddenMats ??= this.materials.carroceria.map(() => new THREE.MeshBasicMaterial({ visible: false })) : this.materials.carroceria;
+  }
+
+  /**
    * Oculta lo que trae la base de serie (faros, pilotos, escapes, difusor…)
    * en las ranuras que ocupa alguna pieza añadida (Set de nombres de ranura).
    */

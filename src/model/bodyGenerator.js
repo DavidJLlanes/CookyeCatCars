@@ -424,6 +424,8 @@ export function buildCar(base, { rings = 260 } = {}) {
   geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
+  // Estructura de la malla, para versiones simplificadas (ver CarModel.setFaceted).
+  geometry.userData.layout = { rings, RING, HALF, cats, frontCenter, rearCenter };
 
   // Puntos de control (catálogo en controlPoints.js): índice de vértice.
   const vtx = (t, k) => ringAt(Math.min(1, Math.max(0, t))) * RING + k;

@@ -1,5 +1,6 @@
 import GUI from 'lil-gui';
-import { BASES } from '../model/bases/index.js';
+import { BASES, baseFor } from '../model/bases/index.js';
+import { STYLES } from '../model/style.js';
 import { RIM_STYLES } from '../model/wheels.js';
 import { PAINT_FINISHES, PALETTE, GLASS_TINTS, TRIM_OPTIONS, LIGHT_TINTS } from '../model/paints.js';
 import { ENVIRONMENTS } from '../core/environments.js';
@@ -95,9 +96,14 @@ export class Panel {
     const { app } = this;
     const d = app.design;
     const f = this.gui.addFolder('Coche');
+    const styleOptions = Object.fromEntries(Object.entries(STYLES).map(([k, v]) => [v.nombre, k]));
+    f.add(d, 'estilo', styleOptions).name('Estilo').onChange((id) => {
+      app.setStyle(id);
+      this.refresh();
+    });
     const baseOptions = Object.fromEntries(Object.values(BASES).map((b) => [b.nombre, b.id]));
     f.add(d, 'base', baseOptions).name('Base').onChange((id) => {
-      d.color = BASES[id].color;
+      d.color = baseFor(id, d.estilo).color;
       Object.assign(d, { largo: 1, ancho: 1, alto: 1 });
       app.loadBase(id);
       this.refresh();

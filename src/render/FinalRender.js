@@ -58,11 +58,39 @@ export class FinalRender {
    * Empieza a renderizar. onProgress(muestras, objetivo) se llama en cada
    * fotograma; onDone(urlPng) al llegar al objetivo.
    */
+  startRaster({ scale, samples, onProgress, onDone }) {
+    const { viewport } = this.app;
+    const { renderer, orbit } = viewport;
+    const restoreHelpers = hideHelpers(this.app);
+    const prevRatio = renderer.getPixelRatio();
+    const prevOrbit = orbit.enabled;
+    orbit.enabled = false;
+    renderer.setPixelRatio(prevRatio * scale);
+    let frames = 0;
+    viewport.renderOverride = () => {
+      renderer.render(viewport.scene, viewport.camera);
+      if (++frames === 3) {
+        onProgress?.(samples, samples);
+        onDone?.(renderer.domElement.toDataURL('image/png'));
+      }
+    };
+    this.active = () => {
+      viewport.renderOverride = null;
+      renderer.setPixelRatio(prevRatio);
+      orbit.enabled = prevOrbit;
+      restoreHelpers();
+    };
+  }
+
   start({ samples = 256, scale = 1, onProgress, onDone } = {}) {
     if (this.active) this.stop();
     const { viewport, selection, design } = this.app;
     const { renderer, scene, camera, orbit } = viewport;
     selection.select(null);
+
+    // Estilos de dibujo (cómic): el path tracer no sabe pintarlos, así que el
+    // render final es el propio visor a la resolución pedida.
+    if (this.app.look?.aspecto.toon) return this.startRaster({ scale, samples, onProgress, onDone });
 
     const env = ENVIRONMENTS[design.entorno] ?? ENVIRONMENTS[DEFAULT_ENVIRONMENT];
     const restoreHelpers = hideHelpers(this.app);

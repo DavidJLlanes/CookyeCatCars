@@ -1,7 +1,9 @@
 import { EventBus } from './EventBus.js';
 import { Viewport } from './Viewport.js';
 import { DEFAULT_ENVIRONMENT } from './environments.js';
-import { BASES } from '../model/bases/index.js';
+import { BASES, baseFor } from '../model/bases/index.js';
+import { STYLES, DEFAULT_STYLE } from '../model/style.js';
+import { Look } from './Look.js';
 import { CarModel } from '../model/CarModel.js';
 import { createMaterials } from '../model/materials.js';
 import { Selection } from '../editor/Selection.js';
@@ -32,7 +34,8 @@ import { DecalManager } from '../decals/DecalManager.js';
 export const DEFAULT_DESIGN = {
   nombre: 'Mi coche',
   base: 'berlina',
-  color: BASES.berlina.color,
+  estilo: DEFAULT_STYLE, // estilo visual (model/style.js)
+  color: baseFor('berlina').color,
   simetria: true,
   radio: 0.7,
   largo: 1,
@@ -49,7 +52,7 @@ export const DEFAULT_DESIGN = {
   estiloPilotos: 'base',
   colorLlantas: '#c9ccd1',
   colorPinzas: '#c41a1a',
-  entorno: DEFAULT_ENVIRONMENT,
+  entorno: STYLES[DEFAULT_STYLE].aspecto.entorno ?? DEFAULT_ENVIRONMENT,
   verPuntos: true,
   verMalla: false,
   verRejilla: false,
@@ -64,6 +67,7 @@ export class App {
     this.viewport = new Viewport(viewportEl);
     this.selection = new Selection(this.viewport, this.events);
     this.controlPoints = new ControlPoints(this);
+    this.look = new Look(this);
     this.parts = new PartsManager(this);
     this.brush = new SculptBrush(this);
     this.decals = new DecalManager(this);
@@ -121,7 +125,7 @@ export class App {
       this.decals.clear();
     }
     this.design.base = id;
-    this.car = new CarModel(BASES[id], this.materials, { radius: this.design.radio, rimStyle: this.design.llantas, lamps: this.lampStyles() });
+    this.car = new CarModel(baseFor(id, this.design.estilo), this.materials, { radius: this.design.radio, rimStyle: this.design.llantas, lamps: this.lampStyles() });
     this.car.wire.visible = this.design.verMalla;
     this.viewport.scene.add(this.car.group);
     this.applyLook();
@@ -156,7 +160,24 @@ export class App {
     if (!silent) this.events.emit('design:changed');
   }
 
+  /**
+   * Cambia el estilo visual (model/style.js): proporciones, color de serie,
+   * pintura, llantas y aspecto (cómic, facetado…).
+   */
+  setStyle(id) {
+    const st = STYLES[id] ?? STYLES[DEFAULT_STYLE];
+    const d = this.design;
+    d.estilo = id;
+    d.color = baseFor(d.base, id).color;
+    if (st.aspecto.pintura) d.pintura = st.aspecto.pintura;
+    if (st.aspecto.llantas) d.llantas = st.aspecto.llantas;
+    if (st.aspecto.entorno) d.entorno = st.aspecto.entorno;
+    this.loadBase(d.base);
+    this.applyLook();
+  }
+
   applyLook() {
+    this.look.set((STYLES[this.design.estilo] ?? STYLES[DEFAULT_STYLE]).aspecto);
     this.materials.applyLook(this.design);
     this.viewport.setEnvironment(this.design.entorno);
     this.viewport.grid.visible = this.design.verRejilla;
