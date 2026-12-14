@@ -148,3 +148,15 @@ La app usa rutas relativas, así que funciona servida desde cualquier subcarpeta
 7. ✅ Móvil y usabilidad: panel como hoja inferior, barra de herramientas, controles táctiles, tutorial y atajos.
 8. ✅ Bases rediseñadas: proporciones nuevas, frontal y zaga con faros, pilotos y parrilla, ruedas más grandes y sala de exposición con suelo espejo.
 9. ⏳ Pendiente: galería online en el VPS.
+
+## Prototipo modular low-poly (`modular.html`)
+
+Editor experimental separado del principal (`src/modular/`). Cada coche se construye con
+bloques low-poly (`LoftBlock`): pocos anillos × pocos puntos, deformables arrastrando sus
+vértices con simetría y límites. Ventanas y luces van integradas en las caras del bloque
+(`features` en `src/modular/bases.js`), y las piezas (`src/modular/parts.js`) se anclan a
+vértices, así que todo sigue a la deformación.
+
+Extender:
+- Nueva base: añadir una entrada a `MODULAR_BASES` con sus bloques.
+- Nueva pieza: añadir una entrada a `MODULAR_PARTS` indicando bloque y vértices de anclaje.
