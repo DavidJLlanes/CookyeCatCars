@@ -9,7 +9,7 @@ Diseñador de coches 3D en el navegador. Partes de una de las ocho bases (compac
 - **Radio de influencia**: cuánta superficie arrastra cada punto. **Proporciones**: estira el coche entero.
 - **Añadir piezas**: elige una pieza del catálogo y pulsa *Añadir al coche*. Las piezas se pegan a la carrocería y la siguen cuando la deformas o cambias de base.
 - Cada pieza ocupa una **ranura**: al poner una se quita la anterior del mismo tipo y lo que trae la base de serie (unos faros nuevos sustituyen a los de serie, un escape al escape de serie, un faldón trasero al difusor…). Al quitarla vuelve lo de serie.
-- Catálogo: **Faros** 3D (doble proyector, redondos clásicos, LED finos, cuatro ópticas), **Pilotos** 3D (LED ahumados, doble aro, verticales), **Escapes** (central de 1, 2 o 3 salidas, doble simétrico, ovalado con embellecedor, cuádruple, rectangular integrado, titanio, único a un lado, laterales), **Faldones** delanteros y traseros (normal y racing con aletas) que siguen la forma del morro y la zaga de cada base, **Aerodinámica** (alerones GT, doble plano, cuello de cisne, labio, de techo, splitter, difusor, canards, faldones laterales), **Carrocería** (tomas de capó y de techo, ensanches, branquias, salidas de aleta, rejillas, persiana de luneta), **Techo**, **Luces** (barra LED, auxiliares, neón cian o magenta) y **Exterior** (estribos, defensa, gancho, snorkel, rueda de repuesto, barra antivuelco). Los alerones se colocan solos sobre el maletero o, en las bases con portón, al final del techo.
+- Catálogo: **Faros** 3D (doble proyector, redondos clásicos, LED finos, cuatro ópticas), **Pilotos** 3D (LED ahumados, doble aro, verticales), **Paragolpes** delanteros y traseros que sustituyen al de serie (deportivo, racing, clásico cromado, todoterreno y liso; se ajustan a la forma de cada base), **Escapes** (central de 1, 2 o 3 salidas, doble simétrico, ovalado con embellecedor, cuádruple, rectangular integrado, titanio, único a un lado, laterales), **Faldones** delanteros y traseros (normal y racing con aletas) que siguen la forma del morro y la zaga de cada base, **Aerodinámica** (alerones GT, doble plano, cuello de cisne, labio, de techo, splitter, difusor, canards, faldones laterales), **Carrocería** (tomas de capó y de techo, ensanches, branquias, salidas de aleta, rejillas, persiana de luneta), **Techo**, **Luces** (barra LED, auxiliares, neón cian o magenta) y **Exterior** (estribos, defensa, gancho, snorkel, rueda de repuesto, barra antivuelco). Los alerones se colocan solos sobre el maletero o, en las bases con portón, al final del techo.
 - Con una pieza seleccionada: **W** mover, **E** girar, **R** escalar, **Supr** eliminar. Las piezas laterales tienen una gemela que se ajusta en espejo.
 - **Pintura**: paleta de colores, siete tipos de pintura (brillo, metalizado, perlado, candy, satinado, mate, cromado) y techo bicolor.
 - **Detalles**: estilo de faros y de pilotos para cualquier base, tintado de lunas, molduras, color de faros, seis diseños de llanta y color de llantas y pinzas.
@@ -68,7 +68,7 @@ src/
     History.js           deshacer y rehacer
   parts/
     catalog.js           catálogo (formato de pieza documentado ahí)
-    definitions/         piezas por categoría: faros (faros y pilotos 3D), escapes, aero,
+    definitions/         piezas por categoría: faros (faros y pilotos 3D), paragolpes, escapes, aero,
                          faldones, carrocería, techo, luces, tuning
     shapes.js            ayudas geométricas para piezas
     PartsManager.js      piezas colocadas, anclaje, simetría y guardado
@@ -96,6 +96,7 @@ Cómo ampliar sin tocar el resto:
 - **Nueva base**: un archivo en `src/model/bases/` e importarlo en `index.js`.
 - **Nueva pieza**: un objeto en cualquier archivo de `src/parts/definitions/` (aparece sola en el panel). Con `ranura` decide a qué sustituye.
 - **Nuevo faro o piloto 3D**: una entrada `lampPart(...)` en `src/parts/definitions/faros.js`.
+- **Nuevo paragolpes**: una entrada `bumper(...)` en `src/parts/definitions/paragolpes.js` (perfil, altura y extras).
 - **Nuevo escape**: una entrada `exhaust(...)` en `src/parts/definitions/escapes.js` con la lista de salidas.
 - **Nuevo punto de deformación**: una entrada al final de `src/model/controlPoints.js` (al final, para que los diseños guardados sigan valiendo).
 - **Nueva llanta**: una entrada en `RIM_STYLES` de `src/model/wheels.js`.

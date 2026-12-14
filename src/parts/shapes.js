@@ -176,3 +176,88 @@ export function wingMount(frame, alto) {
   const t = porton ? frame.techoHasta - 0.02 : 0.94;
   return { t, h: porton ? Math.min(alto, 0.11) : alto, porton };
 }
+
+/**
+ * Carcasa que envuelve el morro (lado = 1) o la zaga (lado = −1) pegada a la
+ * chapa, entre las alturas y0 e y1 (absolutas), hasta «hasta» (0..1 del largo)
+ * sin pasar del paso de rueda. perfil(v) da cuánto sale hacia fuera (m) a la
+ * altura relativa v (0 abajo, 1 arriba); arriba y abajo la carcasa se mete
+ * 3 cm en la chapa para que no se vea el canto. ancho(v) opcional: factor que
+ * recorta los laterales en cada altura (1 = hasta «hasta»).
+ * Coordenadas relativas al punto (0, yRef, zAt(extremo)).
+ */
+export function wrapShell(frame, { lado = 1, hasta = 0.14, y0, y1, yRef, perfil, filas = 12, pasos = 22, material }) {
+  const t0 = lado > 0 ? 0 : 1;
+  const z0 = frame.zAt(t0);
+  const eje = frame.ejes[lado > 0 ? 0 : 1];
+  const libre = Math.abs(eje - t0) - (frame.radioRueda * 1.2) / frame.largo;
+  const tope = Math.max(0.02, Math.min(hasta, libre));
+  const tEnd = lado > 0 ? 0.002 : 0.998;
+  // Camino en planta a la altura y: [x, z] de derecha a izquierda por el frente.
+  const pathAt = (y) => {
+    const side = [];
+    for (let i = pasos; i >= 1; i--) {
+      const t = lado > 0 ? (tope * i) / pasos : 1 - (tope * i) / pasos;
+      side.push(frame.superficie(t, y));
+    }
+    const [w0, zf] = frame.superficie(tEnd, y);
+    const front = [];
+    for (let i = 1; i < 10; i++) front.push([w0 - (2 * w0 * i) / 10, zf]);
+    return [...side, ...front, ...side.map(([x, z]) => [-x, z]).reverse()];
+  };
+  const normals = (path) => path.map((p, i) => {
+    const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)];
+    let nx = b[1] - a[1], nz = -(b[0] - a[0]);
+    const len = Math.hypot(nx, nz) || 1;
+    nx /= len; nz /= len;
+    // «Fuera» se aleja del centro del morro.
+    if (nx * p[0] + nz * (p[1] - (z0 - lado * 0.5)) < 0) { nx = -nx; nz = -nz; }
+    return [nx, nz];
+  });
+  // Perfil: dentro abajo, filas de abajo a arriba, dentro arriba.
+  const rows = [];
+  rows.push({ y: y0, o: -0.03 });
+  for (let j = 0; j <= filas; j++) {
+    const v = j / filas;
+    rows.push({ y: y0 + (y1 - y0) * v, o: perfil(v) });
+  }
+  rows.push({ y: y1, o: -0.03 });
+  const paths = rows.map((r) => pathAt(r.y));
+  const nrms = paths.map(normals);
+  const n = paths[0].length, m = rows.length;
+  const pos = [];
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < m; k++) {
+      const [x, z] = paths[k][i];
+      const [nx, nz] = nrms[k][i];
+      pos.push(x + nx * rows[k].o, rows[k].y - yRef, z - z0 + nz * rows[k].o);
+    }
+  }
+  const idx = [];
+  for (let i = 0; i < n - 1; i++) {
+    for (let k = 0; k < m; k++) {
+      const a = i * m + k, b = i * m + ((k + 1) % m), c = a + m, d = b + m;
+      idx.push(a, c, b, b, c, d);
+    }
+  }
+  for (let k = 1; k < m - 1; k++) {
+    idx.push(0, k, k + 1);
+    const e = (n - 1) * m;
+    idx.push(e, e + k + 1, e + k);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  // Comprueba que las caras miran hacia fuera en el centro del frente.
+  const mid = Math.floor(n / 2) * m + Math.floor(m / 2);
+  if (geo.attributes.normal.getZ(mid) * lado < 0) {
+    for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+  }
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}

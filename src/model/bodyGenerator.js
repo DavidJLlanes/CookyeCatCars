@@ -544,6 +544,23 @@ export function carFrame(base) {
       }
       return sec.w * fx;
     },
+    /**
+     * Punto de la chapa sin deformar en la estación t y la altura y, lado
+     * derecho: [x, z]. Como contorno, pero con la inclinación del frontal y
+     * de la zaga (lo alto del morro queda más atrás). Sirve para piezas que
+     * envuelven el morro o la zaga, como los paragolpes.
+     */
+    superficie: (t, y) => {
+      const front = t < 0.5;
+      const d = Math.min(t, 1 - t) * L;
+      const sec = sectionPoints(base, t);
+      const circ = (q) => Math.sqrt(1 - (1 - Math.min(1, q)) ** 2);
+      const fy = 0.9 + 0.1 * circ(d / 0.07);
+      const cy = (sec.bot + sec.deck) / 2;
+      const botS = cy + (sec.bot - cy) * fy;
+      const incl = (front ? frontalOf(base).inclinacion : traseraOf(base).inclinacion) * (1 - smoothstep(0, 0.4, d));
+      return [frame.contorno(t, y), L / 2 - t * L + (front ? -1 : 1) * incl * Math.max(0, y - botS)];
+    },
     radioRueda: base.ruedas.radio,
     anchoRueda: base.ruedas.ancho,
     /** Montaje de faros o pilotos: ver lampMount. */

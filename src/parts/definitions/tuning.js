@@ -213,7 +213,7 @@ export default [
   },
   {
     id: 'defensa',
-    nombre: 'Defensa delantera (bull bar)',
+    nombre: 'Defensa tubular (bull bar)',
     categoria: 'Exterior',
     acabado: 'cromo',
     anclaje: (f) => ({ origen: V(0, (f.bajos(0.01) + f.cubierta(0.01)) / 2, f.zAt(0) + 2), direccion: V(0, 0, -1) }),

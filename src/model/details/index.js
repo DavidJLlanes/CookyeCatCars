@@ -18,7 +18,7 @@ import { HEADLIGHTS, TAILLIGHTS } from './lamps.js';
 // - luz: brillo de lo que se ilumina (emissiveIntensity).
 // - material: 'cristal' para lunas (toma el tintado elegido en el panel).
 // - pintar(canvas, W, H): opcional, dibuja la forma en lugar de DRAW.
-// - ranura: opcional; si el diseño lleva una pieza de esa ranura (ver
+// - ranura: opcional (texto o lista); si el diseño lleva una pieza de esa ranura (ver
 //   parts/catalog.js), el parche se oculta porque la pieza lo sustituye.
 // - relieve: opcional; cuánto se abomba (m). Por defecto, RELIEVE en
 //   BodyDetails.js según el dibujo.
@@ -85,6 +85,7 @@ export const DETAILS = {
     const F = face(base, frame, 0.01);
     return [{
       dibujo: 'toma',
+      ranura: 'paragolpesDelantero',
       centro: V(0, F.bot + F.h * (f.toma[0] + f.toma[1]) / 2, F.z + 0.6),
       direccion: V(0, -0.12, -1),
       arriba: V(0, 1, 0),
@@ -137,7 +138,7 @@ export const DETAILS = {
     const R = face(base, frame, 0.99);
     return [{
       dibujo: 'difusor',
-      ranura: 'faldonTrasero',
+      ranura: ['faldonTrasero', 'paragolpesTrasero'],
       centro: V(0, R.bot + R.h * r.difusor * 0.5, R.z - 0.6),
       direccion: V(0, 0.1, 1),
       arriba: V(0, 1, 0),

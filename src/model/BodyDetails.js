@@ -159,7 +159,10 @@ export class BodyDetails {
 
   /** Oculta los parches cuya ranura ocupa una pieza añadida. */
   setHidden(ranuras) {
-    for (const p of this.patches) p.mesh.visible = !(p.ranura && ranuras.has(p.ranura));
+    for (const p of this.patches) {
+      const own = [p.ranura ?? []].flat();
+      p.mesh.visible = !own.some((r) => ranuras.has(r));
+    }
   }
 
   /** Recoloca los parches sobre la carrocería deformada. */
