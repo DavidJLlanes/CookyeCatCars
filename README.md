@@ -25,16 +25,24 @@ npm run build    # genera dist/
 - `src/deformer.js`: deformación por puntos de control con caída gaussiana, simetría y escala global.
 - `src/main.js`: escena Three.js, selección, gizmo de movimiento e interfaz.
 
-## Despliegue
+## Despliegue en el VPS (Ubuntu)
 
-Cada push a `main` compila y copia `dist/` a `/var/www/djl.com.es/cars` en el VPS (crea la carpeta si no existe). Hay que añadir estos secretos en *Settings → Secrets and variables → Actions*:
+La primera vez, en el VPS (necesita Node 20.19 o superior):
 
-| Secreto | Valor |
-| --- | --- |
-| `VPS_HOST` | IP o dominio del VPS |
-| `VPS_USER` | usuario SSH con permiso de escritura en `/var/www/djl.com.es` |
-| `VPS_SSH_KEY` | clave privada SSH (la pública, en `~/.ssh/authorized_keys` de ese usuario) |
-| `VPS_PORT` | opcional, si SSH no usa el 22 |
+```bash
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt-get install -y nodejs git rsync
+git clone https://github.com/DavidJLlanes/CookyeCatCars.git ~/cookyecatcars
+```
+
+Para publicar (y cada vez que haya cambios):
+
+```bash
+cd ~/cookyecatcars && git pull && npm ci && npm run build \
+  && sudo mkdir -p /var/www/djl.com.es/cars \
+  && sudo rsync -a --delete dist/ /var/www/djl.com.es/cars/ \
+  && sudo chown -R www-data:www-data /var/www/djl.com.es/cars
+```
 
 La app usa rutas relativas, así que funciona servida desde `https://djl.com.es/cars/` sin configuración extra en el servidor web.
 
