@@ -35,6 +35,11 @@ export function createMaterials() {
     cromo: std('#cfd3da', { roughness: 0.25, metalness: 0.8 }),
     franja: std('#f4f4f0', { roughness: 0.38 }), // vinilos
     tela: std('#3c4a3a', { roughness: 0.95 }), // lonas y tiendas
+    rojo: std('#d21f26', { roughness: 0.5 }),
+    accesorio: std('#ffb020', { roughness: 0.5 }), // kayak, tablas…
+    amarillo: std('#ffd21a', { roughness: 0.5, emissive: '#ffcc00', emissiveIntensity: 0.25 }),
+    sirenaRoja: std('#ff2030', { emissive: '#ff1020', emissiveIntensity: 1.1 }),
+    sirenaAzul: std('#2a6bff', { emissive: '#1f5cff', emissiveIntensity: 1.1 }),
   };
 }
 

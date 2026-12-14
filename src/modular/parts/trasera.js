@@ -25,6 +25,19 @@ export const paragolpesTrasero = {
         return g;
       },
     },
+    deportivo: {
+      nombre: 'Deportivo con antiniebla',
+      construir: (s, m) => {
+        const p = s.parTrasero;
+        const g = new THREE.Group();
+        const h = p.y1 - p.y0, zc = p.z + 0.1;
+        g.add(box(p.w * 2, h, 0.22, m.pintura, [0, p.y0 + h / 2, zc]));
+        g.add(box(p.w * 1.2, h * 0.35, 0.05, m.plastico, [0, p.y0 + h * 0.18, p.z - 0.005]));
+        g.add(box(0.12, 0.06, 0.02, m.sirenaRoja, [0, p.y0 + h * 0.2, p.z - 0.03]));
+        g.add(pair((sx) => box(p.w * 0.3, 0.025, 0.02, m.piloto, [sx * p.w * 0.6, p.y1 - 0.06, p.z - 0.005])));
+        return g;
+      },
+    },
     acero: {
       nombre: 'Acero con enganche',
       construir: (s, m) => {
@@ -74,6 +87,35 @@ export const escape = {
     centrado: exhaust('Centrado', [-0.09, 0.09], { r: 0.05 }),
     cuadruple: exhaust('Cuatro tubos', [-0.68, -0.48, 0.48, 0.68]),
     cuadrado: exhaust('Rectangulares', [-0.58, 0.58], { forma: 'cuadrado' }),
+    lateral: {
+      nombre: 'Salida lateral',
+      construir: (s, m) => {
+        const { radio: R, z: [, zt] } = s.ruedas;
+        const z = zt + R * 1.45, y = s.body[2][1].y - 0.08, x = s.ancho * 0.88;
+        return pair((sx) => {
+          const g = new THREE.Group();
+          for (const dz of [-0.06, 0.06]) {
+            g.add(cyl(0.035, 0.04, 0.24, 8, m.cromo, [sx * x, y, z + dz], 'x'));
+            g.add(cyl(0.026, 0.026, 0.02, 8, m.rejilla, [sx * (x + 0.12), y, z + dz], 'x'));
+          }
+          return g;
+        });
+      },
+    },
+    chimenea: {
+      nombre: 'Chimeneas',
+      construir: (s, m) => {
+        const c = s.cab[s.cab.length - 1];
+        const x = c[1].x * 0.85, z = c[1].z - 0.12, y0 = c[1].y - 0.1, y1 = s.cab[2][2].y + 0.3;
+        return pair((sx) => {
+          const g = new THREE.Group();
+          g.add(cyl(0.045, 0.045, y1 - y0, 8, m.cromo, [sx * x, (y0 + y1) / 2, z]));
+          g.add(cyl(0.05, 0.05, 0.08, 8, m.cromo, [sx * x, y1 + 0.02, z - 0.01]));
+          g.add(box(0.12, 0.25, 0.04, m.metal, [sx * x, y0 + 0.25, z - 0.06]));
+          return g;
+        });
+      },
+    },
   },
 };
 

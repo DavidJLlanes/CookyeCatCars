@@ -1,6 +1,6 @@
 import GUI from 'lil-gui';
 import { BASES } from '../bases/index.js';
-import { SLOTS } from '../parts/index.js';
+import { SLOTS, GROUPS } from '../parts/index.js';
 import { LLANTAS, NEUMATICOS } from '../wheels.js';
 import { ACABADOS, LUNAS } from '../materials.js';
 import { PALETTE } from '../../model/paints.js';
@@ -94,22 +94,32 @@ export class Panel {
     this.fillParts();
   }
 
-  /** Un desplegable por ranura: de serie, ninguna o una de sus variantes. */
+  /** Un desplegable por ranura, en grupos: de serie, ninguna o una de sus variantes. */
   fillParts() {
     const { app } = this;
     const f = this.partsFolder;
-    [...f.controllers].forEach((c) => c.destroy());
+    const open = new Map((this.partGroups ?? []).map((g) => [g._title, !g._closed]));
+    [...f.children].forEach((c) => c.destroy());
+    this.partGroups = [];
     const stock = app.car.stockParts;
-    const replaces = (slot) => SLOTS[slot].reemplaza?.length;
     const state = {};
-    for (const [slot, def] of Object.entries(SLOTS)) {
-      if (def.disponible && !def.disponible(app.car)) continue;
-      const hasStock = stock[slot] || replaces(slot);
-      const opts = hasStock ? { 'De serie': 'serie', 'Ninguno': 'ninguna' } : { 'Ninguno': 'serie' };
-      for (const [k, v] of Object.entries(def.variantes)) if (k !== stock[slot]) opts[v.nombre] = k;
-      const o = app.design.piezas;
-      state[slot] = !(slot in o) ? 'serie' : o[slot] === null ? (hasStock ? 'ninguna' : 'serie') : o[slot];
-      f.add(state, slot, opts).name(def.nombre).onChange((v) => app.setSlot(slot, v));
+    const grouped = Object.values(GROUPS).flat();
+    const groups = { ...GROUPS, Otros: Object.keys(SLOTS).filter((k) => !grouped.includes(k)) };
+    for (const [title, slots] of Object.entries(groups)) {
+      const list = slots.filter((slot) => SLOTS[slot] && (!SLOTS[slot].disponible || SLOTS[slot].disponible(app.car)));
+      if (!list.length) continue;
+      const g = f.addFolder(title);
+      this.partGroups.push(g);
+      for (const slot of list) {
+        const def = SLOTS[slot];
+        const hasStock = stock[slot] || def.reemplaza?.length;
+        const opts = hasStock ? { 'De serie': 'serie', 'Ninguno': 'ninguna' } : { 'Ninguno': 'serie' };
+        for (const [k, v] of Object.entries(def.variantes)) if (k !== stock[slot]) opts[v.nombre] = k;
+        const o = app.design.piezas;
+        state[slot] = !(slot in o) ? 'serie' : o[slot] === null ? (hasStock ? 'ninguna' : 'serie') : o[slot];
+        g.add(state, slot, opts).name(def.nombre).onChange((v) => app.setSlot(slot, v));
+      }
+      if (!(open.get(title) ?? title === 'Frontal')) g.close();
     }
     f.add({ quitar: () => { app.setParts({}); this.refresh(true); } }, 'quitar').name('Volver a las de serie');
   }

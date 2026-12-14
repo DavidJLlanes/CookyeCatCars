@@ -146,6 +146,20 @@ export const accesorioTrasero = {
         return g;
       },
     },
+    bidones: {
+      nombre: 'Bidones',
+      construir: (s, m) => {
+        const c = s.cola;
+        const y = (c[1].y + c[3].y) / 2, z = c[0].z - 0.1, x = c[1].x * 0.95;
+        return pair((sx) => {
+          const g = new THREE.Group();
+          g.add(box(0.16, 0.3, 0.1, m.rojo, [sx * x, y, z]));
+          g.add(box(0.04, 0.05, 0.04, m.plastico, [sx * (x - 0.05), y + 0.17, z]));
+          g.add(box(0.18, 0.03, 0.12, m.metal, [sx * x, y - 0.16, z + 0.01]));
+          return g;
+        });
+      },
+    },
     portabicis: {
       nombre: 'Portabicis',
       construir: (s, m) => {

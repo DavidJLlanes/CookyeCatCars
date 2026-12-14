@@ -37,6 +37,34 @@ export const paragolpesDelantero = {
         return g;
       },
     },
+    rally: {
+      nombre: 'Rally con cubrecárter',
+      construir: (s, m) => {
+        const p = s.parDelantero;
+        const g = new THREE.Group();
+        const h = p.y1 - p.y0, zc = p.z - 0.1;
+        g.add(box(p.w * 2, h, 0.22, m.pintura, [0, p.y0 + h / 2, zc]));
+        g.add(box(p.w * 1.3, 0.03, 0.6, m.metal, [0, p.y0 - 0.03, zc - 0.1], [-0.12, 0, 0]));
+        g.add(pair((sx) => box(p.w * 0.4, h * 0.4, 0.03, m.rejilla, [sx * p.w * 0.55, p.y0 + h * 0.45, p.z + 0.005])));
+        g.add(pair((sx) => box(0.035, 0.035, 0.04, m.cromo, [sx * p.w * 0.3, p.y0 + 0.02, p.z + 0.01])));
+        return g;
+      },
+    },
+    empujador: {
+      nombre: 'Empujador',
+      construir: (s, m) => {
+        const p = s.parDelantero;
+        const g = new THREE.Group();
+        const h = p.y1 - p.y0, z = p.z + 0.1, top = s.frente[3].y + 0.02, r = 0.03;
+        g.add(box(p.w * 2, h, 0.22, m.plastico, [0, p.y0 + h / 2, p.z - 0.1]));
+        g.add(pair((sx) => box(0.08, top - p.y0, 0.06, m.plastico, [sx * p.w * 0.4, (top + p.y0) / 2, z])));
+        g.add(box(p.w * 0.88, 0.07, 0.06, m.plastico, [0, top - 0.03, z]));
+        g.add(box(p.w * 0.88, 0.07, 0.06, m.plastico, [0, p.y0 + h * 0.55, z]));
+        g.add(pair((sx) => box(0.04, 0.03, 0.02, sx > 0 ? m.sirenaAzul : m.sirenaRoja, [sx * p.w * 0.2, top - 0.03, z + 0.035])));
+        g.add(pair((sx) => tube([sx * p.w * 0.4, p.y0 + h * 0.5, z], [sx * p.w * 0.4, p.y0 + h * 0.5, z - 0.16], r, m.plastico)));
+        return g;
+      },
+    },
     cabrestante: {
       nombre: 'Acero con cabrestante',
       construir: (s, m) => {
@@ -85,6 +113,33 @@ export const luces = {
           g.add(cyl(0.072, 0.072, 0.02, 8, m.faro, [x, y, z + 0.04], 'z'));
           g.add(box(0.025, 0.08, 0.025, m.metal, [x, y - 0.06, z - 0.02]));
         }
+        return g;
+      },
+    },
+    sirena: {
+      nombre: 'Sirenas',
+      construir: (s, m) => {
+        const a = s.cab[1][2], b = s.cab[2][2];
+        const W = Math.min(a.x, b.x) * 1.6, y = Math.max(a.y, b.y) + 0.05, z = a.z + (b.z - a.z) * 0.3;
+        const g = new THREE.Group();
+        g.add(box(W, 0.04, 0.22, m.plastico, [0, y, z]));
+        g.add(box(W * 0.45, 0.08, 0.2, m.sirenaRoja, [-W * 0.27, y + 0.06, z]));
+        g.add(box(W * 0.45, 0.08, 0.2, m.sirenaAzul, [W * 0.27, y + 0.06, z]));
+        g.add(box(W * 0.1, 0.08, 0.2, m.cromo, [0, y + 0.06, z]));
+        return g;
+      },
+    },
+    taxi: {
+      nombre: 'Cartel de taxi',
+      construir: (s, m) => {
+        const a = s.cab[1][2], b = s.cab[2][2];
+        const y = Math.max(a.y, b.y), z = a.z + (b.z - a.z) * 0.35;
+        const g = new THREE.Group();
+        g.add(box(0.5, 0.025, 0.14, m.plastico, [0, y + 0.012, z]));
+        const sign = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.46, 3), m.amarillo);
+        sign.rotation.z = Math.PI / 2;
+        sign.position.set(0, y + 0.07, z);
+        g.add(sign);
         return g;
       },
     },

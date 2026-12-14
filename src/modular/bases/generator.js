@@ -57,7 +57,7 @@ export function cabinWindows(divisiones = 2, { luneta = true } = {}) {
   return w;
 }
 
-const LUCES = {
+export const LUCES = {
   faro: { u: [0.02, 0.27], v: [0.45, 0.9] },
   rejilla: { u: [0.34, 0.66], v: [0.2, 0.72] },
   piloto: { u: [0.02, 0.26], v: [0.5, 0.9] },

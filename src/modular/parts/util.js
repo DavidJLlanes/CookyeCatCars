@@ -103,3 +103,30 @@ export function topAt(car, z) {
   }
   return { y, vidrio };
 }
+
+/**
+ * Punto de la tapa delantera o trasera de la carrocería en (u, v): u de la
+ * esquina derecha (0) a la izquierda (1), v de abajo (0) a arriba (1).
+ * Devuelve [x, y, z] y el signo de la normal en z (+1 delante, −1 detrás).
+ */
+export function capPoint(car, extremo, u, v) {
+  const q = car.byId.carroceria.capQuad(extremo, [1, 3]);
+  const A = q[0], B = q[1], C = q[2], D = q[3];
+  const lo = new V3().lerpVectors(A, B, u), hi = new V3().lerpVectors(D, C, u);
+  return lo.lerp(hi, v).toArray();
+}
+
+/** Punto del lado derecho de la carrocería a la altura z, en el tramo j (1 bajo, 2 alto) y u. */
+export function sidePoint(car, z, j, u) {
+  const verts = car.byId.carroceria.verts;
+  for (let i = 0; i < verts.length - 1; i++) {
+    const z0 = verts[i][j].z, z1 = verts[i + 1][j].z;
+    if (z <= z0 && z >= z1) {
+      const t = (z0 - z) / (z0 - z1 || 1);
+      const a = new V3().lerpVectors(verts[i][j], verts[i][j + 1], u);
+      const b = new V3().lerpVectors(verts[i + 1][j], verts[i + 1][j + 1], u);
+      return a.lerp(b, t);
+    }
+  }
+  return null;
+}

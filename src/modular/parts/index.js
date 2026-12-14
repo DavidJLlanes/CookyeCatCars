@@ -2,6 +2,7 @@ import { paragolpesDelantero, luces } from './frontal.js';
 import { paragolpesTrasero, escape, portaRueda } from './trasera.js';
 import { aleron, capo, techo, laterales, retrovisores, snorkel } from './carroceria.js';
 import { vinilos, antena, faldillas, caja, accesorioTrasero } from './extras.js';
+import { parrilla, faros, aletines, tomasLaterales, deflectores, parasol, ganchos } from './detalles.js';
 
 // Catálogo de piezas, ordenado por ranuras. Cada ranura admite una sola
 // pieza: al elegir otra, sustituye a la anterior (y a la de serie).
@@ -23,9 +24,18 @@ import { vinilos, antena, faldillas, caja, accesorioTrasero } from './extras.js'
 // nueva: créala en el archivo que toque y añádela aquí.
 
 export const SLOTS = Object.fromEntries(
-  Object.entries({ paragolpesDelantero, paragolpesTrasero, escape, aleron, techo, capo, laterales, luces, snorkel, portaRueda, retrovisores, vinilos, antena, faldillas, caja, accesorioTrasero })
+  Object.entries({ paragolpesDelantero, paragolpesTrasero, escape, aleron, techo, capo, laterales, luces, snorkel, portaRueda, retrovisores, vinilos, antena, faldillas, caja, accesorioTrasero,
+    parrilla, faros, aletines, tomasLaterales, deflectores, parasol, ganchos })
     .sort((a, b) => a[1].orden - b[1].orden),
 );
 
 /** Piezas que todas las bases llevan de serie (cada base puede añadir o cambiar). */
 export const STOCK_PARTS = { retrovisores: 'normales' };
+
+/** Grupos del panel (cada ranura sale en el suyo; las que falten, en «Otros»). */
+export const GROUPS = {
+  Frontal: ['paragolpesDelantero', 'parrilla', 'faros', 'capo', 'luces', 'ganchos'],
+  Trasera: ['paragolpesTrasero', 'escape', 'aleron', 'portaRueda', 'accesorioTrasero', 'caja'],
+  Techo: ['techo', 'antena', 'parasol', 'deflectores'],
+  Laterales: ['laterales', 'aletines', 'tomasLaterales', 'faldillas', 'snorkel', 'retrovisores', 'vinilos'],
+};

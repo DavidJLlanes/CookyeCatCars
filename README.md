@@ -166,7 +166,9 @@ disponible en `clasico.html` (`src/main.js`).
   Ranuras: paragolpes delantero y trasero, escape, alerón, techo, capó,
   laterales, faldillas, vinilos, luces extra, caja de carga (solo pickup,
   con `disponible`), accesorio trasero, snorkel, rueda de repuesto,
-  retrovisores y antena.
+  retrovisores, antena, parrilla, faros, aletines, tomas laterales,
+  deflectores, parasol y ganchos. En el panel salen agrupadas según
+  `GROUPS` (parts/index.js).
 - Detalles de serie (`generator.js`): juntas de puertas, tiradores,
   intermitentes, antiniebla, tomas y catadióptricos, colocados según las
   ventanas de cada base.
