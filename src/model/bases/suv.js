@@ -12,6 +12,7 @@ export default {
   anchoTecho: 0.86,
   radioPlanta: 0.3,
   aletas: 0.07,
-  frontal: { parrilla: [0.3, 0.7], parrillaAncho: 0.62 },
+  frontal: { faros: 'robusto', parrilla: [0.22, 0.6], parrillaAncho: 0.62 },
+  trasera: { pilotos: 'vertical' },
   ruedas: { radio: 0.39, ancho: 0.28, ejes: [0.17, 0.81] },
 };

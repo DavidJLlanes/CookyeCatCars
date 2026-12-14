@@ -11,5 +11,7 @@ export default {
   habitaculo: [[0, 0], [0.14, 0], [0.17, 0.06], [0.3, 0.55], [0.38, 0.71], [0.9, 0.69], [0.97, 0.59], [1, 0.43]],
   anchoTecho: 0.86,
   radioPlanta: 0.3,
+  frontal: { faros: 'matriz' },
+  trasera: { pilotos: 'vertical' },
   ruedas: { radio: 0.35, ancho: 0.25, ejes: [0.15, 0.82] },
 };

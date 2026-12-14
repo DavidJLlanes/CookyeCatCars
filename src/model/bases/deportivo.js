@@ -13,6 +13,7 @@ export default {
   aletas: 0.1,
   puertas: 2,
   radioPlanta: 0.45,
-  frontal: { faro: [0.55, 0.92], parrilla: [0.2, 0.5], parrillaAncho: 0.62, toma: [0.05, 0.16] },
+  frontal: { faros: 'afilado', parrilla: [0.2, 0.5], parrillaAncho: 0.62, toma: [0.05, 0.16] },
+  trasera: { pilotos: 'barra' },
   ruedas: { radio: 0.35, ancho: 0.3, ejes: [0.19, 0.8] },
 };

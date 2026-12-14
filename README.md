@@ -13,7 +13,7 @@ Diseñador de coches 3D en el navegador. Partes de una de las ocho bases (compac
 - **Detalles**: tintado de lunas, molduras, color de faros, seis diseños de llanta y color de llantas y pinzas.
 - **Escena**: cinco entornos (sala de exposición con suelo espejo, estudio claro, neón, atardecer y nublado) y rejilla de medida opcional.
 - Las lunas (parabrisas, ventanillas con marco y pilar B, y luneta) se dibujan a partir de la forma del habitáculo, con contornos limpios.
-- Cada base trae faros LED, pilotos, parrilla con el emblema, toma de aire, difusor, retrovisores, manillas y doble escape. Van pegados a la carrocería y la siguen al deformarla.
+- Cada base trae su propio estilo de faros (afilado, matricial, redondeado o robusto) y de pilotos (barra fina con tira de luz, bumerán o vertical), además de parrilla con el emblema, toma de aire, difusor, retrovisores, manillas y doble escape. Van pegados a la carrocería y la siguen al deformarla.
 - El diseño se autoguarda en el navegador. En **Guardar y compartir**:
   - **Mis diseños**: guarda varios diseños con nombre y vuelve a abrirlos.
   - **Copiar enlace para compartir**: el diseño va comprimido dentro del enlace, sin servidor.
@@ -96,6 +96,7 @@ Cómo ampliar sin tocar el resto:
 - **Nuevo tipo de pintura, color, tintado, moldura o faro**: una entrada en `src/model/paints.js`.
 - **Nuevo entorno de luz**: una entrada en `src/core/environments.js` (el estudio que se refleja lo dibuja `studio.js`).
 - **Frontal o zaga distintos en una base**: campos `frontal` y `trasera` de la base (valores por defecto en `FRONTAL` y `TRASERA` de `bodyGenerator.js`).
+- **Nuevo estilo de faro o piloto**: una entrada en `HEADLIGHTS` o `TAILLIGHTS` de `src/model/details/lamps.js`; cada base lo elige con `frontal.faros` y `trasera.pilotos`.
 - **Nuevo detalle de carrocería** (faro, piloto, rejilla…): una función en `DETAILS` de `src/model/details/index.js` y su dibujo en `details/textures.js`.
 - **Nueva herramienta del editor**: registrar un proveedor en `Selection` y escuchar los eventos de `EventBus`.
 - **Nuevo vinilo**: una entrada en `src/decals/catalog.js` (y su dibujo en `textures.js` si es nuevo).

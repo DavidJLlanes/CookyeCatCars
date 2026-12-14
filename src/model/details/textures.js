@@ -45,109 +45,20 @@ const hexMesh = (g, W, H, size, stroke) => {
 };
 
 export const DRAW = {
-  /** Faro: carcasa oscura, dos lentes y firma LED en forma de flecha. */
-  faro(base, luz, W, H) {
-    const g = base.getContext('2d');
-    const shape = [[0.03, 0.62], [0.2, 0.36], [0.6, 0.2], [0.97, 0.1], [0.98, 0.62], [0.82, 0.82], [0.45, 0.84], [0.12, 0.8]];
-    smoothPath(g, W, H, shape);
-    const grd = g.createLinearGradient(0, 0, 0, H);
-    grd.addColorStop(0, '#3a4048');
-    grd.addColorStop(0.5, '#0c0e12');
-    grd.addColorStop(1, '#22262c');
-    g.fillStyle = grd;
-    g.fill();
-    g.save();
-    g.clip();
-    // Reflejos cromados del interior.
-    for (let i = 0; i < 5; i++) {
-      g.fillStyle = `rgba(200,210,225,${0.05 + i * 0.015})`;
-      g.fillRect(W * (0.18 + i * 0.16), 0, W * 0.05, H);
-    }
-    for (const [cu, r] of [[0.55, 0.15], [0.78, 0.17]]) {
-      const cx = cu * W, cy = H * 0.52, R = r * H;
-      const lg = g.createRadialGradient(cx - R * 0.3, cy - R * 0.3, R * 0.1, cx, cy, R);
-      lg.addColorStop(0, '#ffffff');
-      lg.addColorStop(0.35, '#b9c6d6');
-      lg.addColorStop(0.8, '#3a4452');
-      lg.addColorStop(1, '#9aa4b0');
-      g.fillStyle = lg;
-      g.beginPath();
-      g.arc(cx, cy, R, 0, Math.PI * 2);
-      g.fill();
-    }
-    g.restore();
-    g.lineWidth = H * 0.035;
-    g.strokeStyle = '#8d96a3';
-    smoothPath(g, W, H, shape);
-    g.stroke();
-
-    const l = luz.getContext('2d');
-    l.lineCap = 'round';
-    l.lineJoin = 'round';
-    l.strokeStyle = '#ffffff';
-    l.lineWidth = H * 0.07;
-    l.beginPath();
-    l.moveTo(W * 0.12, H * 0.62);
-    l.lineTo(W * 0.24, H * 0.42);
-    l.lineTo(W * 0.62, H * 0.28);
-    l.lineTo(W * 0.93, H * 0.2);
-    l.stroke();
-    l.beginPath();
-    l.moveTo(W * 0.24, H * 0.42);
-    l.lineTo(W * 0.34, H * 0.7);
-    l.stroke();
-    for (const cu of [0.55, 0.78]) {
-      const lg = l.createRadialGradient(cu * W, H * 0.52, 0, cu * W, H * 0.52, H * 0.13);
-      lg.addColorStop(0, 'rgba(255,255,255,0.9)');
-      lg.addColorStop(1, 'rgba(255,255,255,0)');
-      l.fillStyle = lg;
-      l.fillRect(0, 0, W, H);
-    }
-  },
-
-  /** Piloto trasero: rojo profundo con líneas LED. */
-  piloto(base, luz, W, H) {
-    const g = base.getContext('2d');
-    const shape = [[0.02, 0.4], [0.5, 0.3], [0.97, 0.18], [0.98, 0.78], [0.6, 0.76], [0.03, 0.66]];
-    smoothPath(g, W, H, shape);
-    const grd = g.createLinearGradient(0, 0, 0, H);
-    grd.addColorStop(0, '#5a0008');
-    grd.addColorStop(0.5, '#2a0004');
-    grd.addColorStop(1, '#4a0006');
-    g.fillStyle = grd;
-    g.fill();
-    g.lineWidth = H * 0.03;
-    g.strokeStyle = '#1a1a1d';
-    g.stroke();
-    const l = luz.getContext('2d');
-    l.strokeStyle = '#ff1a28';
-    l.lineCap = 'round';
-    l.lineWidth = H * 0.08;
-    for (const [v0, v1] of [[0.44, 0.34], [0.6, 0.58]]) {
-      l.beginPath();
-      l.moveTo(W * 0.08, H * v0);
-      l.lineTo(W * 0.9, H * (v1 - 0.1 * (v0 > 0.5 ? 0 : 1)));
-      l.stroke();
-    }
-    l.beginPath();
-    l.moveTo(W * 0.9, H * 0.25);
-    l.lineTo(W * 0.92, H * 0.7);
-    l.stroke();
-    l.fillStyle = 'rgba(255,40,50,0.25)';
-    smoothPath(l, W, H, shape);
-    l.fill();
-  },
-
   /** Tira de luz de lado a lado de la zaga. */
   barraLuz(base, luz, W, H) {
     const g = base.getContext('2d');
-    g.fillStyle = '#1c0003';
+    g.fillStyle = '#1c0205';
     g.beginPath();
-    g.roundRect(0, H * 0.25, W, H * 0.5, H * 0.25);
+    g.roundRect(0, H * 0.2, W, H * 0.6, H * 0.3);
     g.fill();
+    g.fillStyle = '#6e0a12';
+    g.fillRect(0, H * 0.36, W, H * 0.28);
     const l = luz.getContext('2d');
-    l.fillStyle = '#ff1a28';
-    l.fillRect(0, H * 0.42, W, H * 0.16);
+    l.shadowColor = '#ff2433';
+    l.shadowBlur = H * 0.2;
+    l.fillStyle = '#ff2433';
+    l.fillRect(0, H * 0.4, W, H * 0.2);
   },
 
   /** Parrilla: panal hexagonal con marco y el emblema del gato. */
@@ -251,7 +162,7 @@ export function detailTextures(dibujo, w = 512, h = 256, pintar = null) {
   const lc = luz.getContext('2d');
   lc.fillStyle = '#000';
   lc.fillRect(0, 0, w, h);
-  if (pintar) pintar(base, w, h);
+  if (pintar) pintar(base, w, h, luz);
   else DRAW[dibujo](base, luz, w, h);
   const tex = (c) => {
     const t = new THREE.CanvasTexture(c);

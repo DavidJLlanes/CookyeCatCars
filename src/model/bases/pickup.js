@@ -14,7 +14,7 @@ export default {
   radioPlanta: 0.26,
   lona: [0.61, 0.985],
   aletas: 0.08,
-  frontal: { faro: [0.62, 0.92], parrilla: [0.3, 0.78], parrillaAncho: 0.66 },
-  trasera: { barraLuz: false, pilotoDesde: 0.8, piloto: [0.45, 0.9] },
+  frontal: { faros: 'robusto', parrilla: [0.22, 0.62], parrillaAncho: 0.66 },
+  trasera: { pilotos: 'vertical' },
   ruedas: { radio: 0.42, ancho: 0.3, ejes: [0.16, 0.79] },
 };

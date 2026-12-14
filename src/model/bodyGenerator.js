@@ -45,9 +45,8 @@ export const curveMax = (c) => Math.max(...c.map((p) => p[1]));
 // Frontal y trasera por defecto (alturas relativas entre bajos y cubierta,
 // anchos relativos al semiancho). Cada base puede cambiar cualquier valor.
 const FRONTAL = {
-  faro: [0.6, 0.9],        // banda de altura de los faros
-  faroFondo: 0.3,          // cuánto envuelven los faros hacia el lateral (m)
-  faroDesde: 0.5,          // los faros empiezan en este ancho
+  faros: 'matriz',         // estilo de faro (HEADLIGHTS en details/lamps.js)
+  farosAltura: 0,          // subir (+) o bajar (-) los faros, en metros
   parrilla: [0.28, 0.62],  // banda de altura de la parrilla
   parrillaAncho: 0.56,
   toma: [0.07, 0.22],      // toma inferior
@@ -55,10 +54,9 @@ const FRONTAL = {
   inclinacion: 0.16,       // el capó retrasado respecto al paragolpes (m/m)
 };
 const TRASERA = {
-  piloto: [0.66, 0.86],
-  pilotoFondo: 0.22,
-  pilotoDesde: 0.55,
-  barraLuz: true,          // tira de luz de lado a lado
+  pilotos: 'barra',        // estilo de piloto (TAILLIGHTS en details/lamps.js)
+  pilotosAltura: 0,
+  barraLuz: true,          // tira de luz de lado a lado (si el estilo la admite)
   difusor: 0.2,
   inclinacion: 0.12,
 };

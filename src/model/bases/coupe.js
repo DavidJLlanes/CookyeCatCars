@@ -13,5 +13,7 @@ export default {
   aletas: 0.07,
   puertas: 2,
   radioPlanta: 0.4,
+  frontal: { faros: 'afilado' },
+  trasera: { pilotos: 'barra' },
   ruedas: { radio: 0.35, ancho: 0.27, ejes: [0.18, 0.8] },
 };

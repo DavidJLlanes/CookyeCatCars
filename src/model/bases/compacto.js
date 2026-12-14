@@ -12,5 +12,7 @@ export default {
   anchoTecho: 0.8,
   radioPlanta: 0.32,
   aletas: 0.06,
+  frontal: { faros: 'redondeado' },
+  trasera: { pilotos: 'bumeran' },
   ruedas: { radio: 0.34, ancho: 0.24, ejes: [0.16, 0.84] },
 };

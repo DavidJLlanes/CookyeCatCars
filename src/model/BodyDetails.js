@@ -88,7 +88,8 @@ export class BodyDetails {
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setIndex(index);
     const glass = spec.material === 'cristal';
-    const tex = detailTextures(spec.dibujo, glass ? 1024 : 512, glass ? 512 : 256, spec.pintar);
+    const [tw, th] = spec.lienzo ?? (glass ? [1024, 512] : [512, 256]);
+    const tex = detailTextures(spec.dibujo, tw, th, spec.pintar);
     const mat = new THREE.MeshPhysicalMaterial({
       map: tex.map,
       emissiveMap: tex.emissiveMap,
