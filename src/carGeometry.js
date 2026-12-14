@@ -135,7 +135,7 @@ function sampleHalfSection(pts) {
 // ---------------------------------------------------------------------------
 
 // Materiales de la carrocería (índices de los grupos de la geometría).
-export const MAT = { carroceria: 0, cristal: 1, faro: 2, piloto: 3, plastico: 4 };
+export const MAT = { carroceria: 0, cristal: 1, faro: 2, piloto: 3, plastico: 4, junta: 5 };
 
 /**
  * Genera la carrocería de una base.
@@ -144,7 +144,7 @@ export const MAT = { carroceria: 0, cristal: 1, faro: 2, piloto: 3, plastico: 4 
  * (como índices de vértice) y la posición de las ruedas. La malla es simétrica
  * respecto a x = 0: el vértice r de un anillo tiene su gemelo en (RING - r) % RING.
  */
-export function buildCar(base, { rings = 170 } = {}) {
+export function buildCar(base, { rings = 230 } = {}) {
   const L = base.largo;
   const positions = new Float32Array((rings * RING + 2) * 3);
   const cats = new Uint8Array(rings * RING);
@@ -164,23 +164,47 @@ export function buildCar(base, { rings = 170 } = {}) {
     if (sampleCurve(base.habitaculo, t) > ghMax * 0.85) { tFlat0 = Math.min(tFlat0, t); tFlat1 = Math.max(tFlat1, t); }
   }
   const tB = tFlat0 + (tFlat1 - tFlat0) * 0.38;
+  let tWs = tFlat0; // parabrisas: donde el habitáculo está a media altura
+  for (let t = tFlat0; t > 0; t -= 0.002) { if (sampleCurve(base.habitaculo, t) < ghMax * 0.5) { tWs = t; break; } }
+
+  // Más anillos cerca de morro y zaga, donde la curvatura es mayor.
+  const tOf = Array.from({ length: rings }, (_, i) => {
+    const u = i / (rings - 1);
+    return u - (0.6 * Math.sin(2 * Math.PI * u)) / (2 * Math.PI);
+  });
+  const ringAt = (t) => {
+    let best = 0;
+    for (let i = 1; i < rings; i++) if (Math.abs(tOf[i] - t) < Math.abs(tOf[best] - t)) best = i;
+    return best;
+  };
+
+  // Juntas de puertas: delante de la puerta, pilar B (si es de 4 puertas) y detrás.
+  const [ax0, ax1] = base.ruedas.ejes;
+  const archT = (base.ruedas.radio * 1.3) / L;
+  const tDoor0 = Math.max(ax0 + archT, tWs - 0.03);
+  const tDoor1 = Math.min(ax1 - archT, tFlat1 + 0.02);
+  const gapT = base.puertas === 2 ? [tDoor0, tDoor1] : [tDoor0, tB, tDoor1];
+  const gapRings = new Set(gapT.map(ringAt));
 
   for (let i = 0; i < rings; i++) {
-    const t = i / (rings - 1);
+    const t = tOf[i];
     const z = L / 2 - t * L;
     const sec = sectionPoints(base, t);
     const half = sampleHalfSection(sec.pts);
 
-    // Morro y zaga redondeados: los primeros y últimos anillos se encogen.
-    const m = Math.min(t, 1 - t);
-    const s = Math.sin(Math.min(1, m / 0.045) * Math.PI / 2) ** 0.5;
+    // Morro y zaga redondeados: esquinas en planta (radio grande) y borde
+    // superior/inferior del paragolpes (radio pequeño).
+    const d = Math.min(t, 1 - t) * L;
+    const circ = (q) => Math.sqrt(1 - (1 - Math.min(1, q)) ** 2);
+    const fx = 0.62 + 0.38 * circ(d / (base.radioPlanta ?? 0.38));
+    const fy = 0.6 + 0.4 * circ(d / 0.13);
     const cy = (sec.bot + sec.deck) / 2;
     const slope = Math.abs(ghSlope(t));
 
     for (let k = 0; k <= HALF; k++) {
       let [x, y] = half[k];
-      x *= 0.4 + 0.6 * s;
-      y = cy + (y - cy) * (0.6 + 0.4 * s);
+      x *= fx;
+      y = cy + (y - cy) * fy;
       const seg = SEG_OF[k];
       let cat = MAT.carroceria;
 
@@ -201,11 +225,15 @@ export function buildCar(base, { rings = 170 } = {}) {
       if (cat === MAT.carroceria) {
         const zona = SEGMENTS[seg].zona;
         if (zona === 'bajos') cat = MAT.plastico;
-        else if (zona === 'ventanilla' && sec.gh > 0.12 && slope < 0.5 && Math.abs(t - tB) > 0.012 && k > SEG_START[5]) cat = MAT.cristal;
-        else if (zona === 'techo' && slope > 0.45 && k > SEG_START[6] && sec.gh > 0.04) cat = MAT.cristal;
+        else if (zona === 'ventanilla' && sec.gh > 0.12 && slope < 0.5 && (base.puertas === 2 || Math.abs(t - tB) > 0.012) && k > SEG_START[5]) cat = MAT.cristal;
+        else if (zona === 'techo' && slope > 0.45 && k > SEG_START[6] && sec.gh > 0.04 && sec.gh < ghMax * 0.88) cat = MAT.cristal;
         else if (zona === 'costadoAlto' && t < 0.04 && t > 0.004 && k >= SEG_START[3] + 2) cat = MAT.faro;
         else if (zona === 'costadoAlto' && t > 0.965 && t < 0.996 && k >= SEG_START[3] + 2) cat = MAT.piloto;
         else if (zona === 'costado' && t < 0.03 && k > SEG_START[2] + 1) cat = MAT.plastico; // rejilla
+        else if ((zona === 'costado' || zona === 'costadoAlto') && gapRings.has(i) && k > SEG_START[2]) {
+          cat = MAT.junta;
+          x -= 0.003;
+        }
       }
 
       const o = (i * RING + k) * 3;
@@ -233,7 +261,7 @@ export function buildCar(base, { rings = 170 } = {}) {
 
   // Triángulos agrupados por material. El material de cada cuadrilátero es el
   // del vértice con menor índice de media sección, así ambos lados coinciden.
-  const byMat = Array.from({ length: 5 }, () => []);
+  const byMat = Array.from({ length: 6 }, () => []);
   const halfIdx = (r) => (r <= HALF ? r : RING - r);
   for (let i = 0; i < rings - 1; i++) {
     for (let r = 0; r < RING; r++) {
@@ -260,10 +288,8 @@ export function buildCar(base, { rings = 170 } = {}) {
   geometry.computeVertexNormals();
 
   // Puntos de control: índice de vértice en (t, punto de la sección).
-  const vtx = (t, k) => Math.round(t * (rings - 1)) * RING + k;
+  const vtx = (t, k) => ringAt(t) * RING + k;
   const tCab = (tFlat0 + tFlat1) / 2;
-  let tWs = tFlat0; // parabrisas: donde el habitáculo está a media altura
-  for (let t = tFlat0; t > 0; t -= 0.002) { if (sampleCurve(base.habitaculo, t) < ghMax * 0.5) { tWs = t; break; } }
   const controlPoints = {
     central: [
       { nombre: 'Morro', index: frontCenter },
@@ -292,7 +318,25 @@ export function buildCar(base, { rings = 170 } = {}) {
     wheels.push({ pos: new THREE.Vector3(-x, base.ruedas.radio, z), lado: -1 });
   }
 
-  return { geometry, controlPoints, wheels };
+  // Accesorios fijos que siguen a la carrocería: retrovisores y escapes.
+  const extras = [];
+  {
+    const tm = tWs + 0.035;
+    const sec = sectionPoints(base, tm);
+    const z = L / 2 - tm * L;
+    const x = sec.w * 0.8 + 0.04;
+    const y = sec.deck + 0.12;
+    extras.push({ tipo: 'retrovisor', pos: new THREE.Vector3(x, y, z), lado: 1 });
+    extras.push({ tipo: 'retrovisor', pos: new THREE.Vector3(-x, y, z), lado: -1 });
+    const te = 0.992;
+    const se = sectionPoints(base, te);
+    const ze = L / 2 - te * L - 0.02;
+    const xe = se.w * 0.45;
+    extras.push({ tipo: 'escape', pos: new THREE.Vector3(xe, se.bot + 0.07, ze), lado: 1 });
+    extras.push({ tipo: 'escape', pos: new THREE.Vector3(-xe, se.bot + 0.07, ze), lado: -1 });
+  }
+
+  return { geometry, controlPoints, wheels, extras };
 }
 
 /** Gemelo simétrico de un vértice de anillo. */

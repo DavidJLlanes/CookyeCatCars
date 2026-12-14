@@ -36,6 +36,8 @@ const sun = new THREE.DirectionalLight('#ffffff', 2.2);
 sun.position.set(4, 8, 3);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.02;
 Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 });
 scene.add(sun);
 
@@ -69,8 +71,15 @@ const glassMaterial = new THREE.MeshPhysicalMaterial({ color: '#0d1116', metalne
 const headlightMaterial = new THREE.MeshPhysicalMaterial({ color: '#e8eef5', emissive: '#cfe2ff', emissiveIntensity: 0.35, metalness: 0.2, roughness: 0.05, clearcoat: 1, side: THREE.DoubleSide });
 const taillightMaterial = new THREE.MeshPhysicalMaterial({ color: '#7a0008', emissive: '#c8000f', emissiveIntensity: 0.45, roughness: 0.1, clearcoat: 1, side: THREE.DoubleSide });
 const trimMaterial = new THREE.MeshStandardMaterial({ color: '#1c1d20', roughness: 0.65, side: THREE.DoubleSide });
+const gapMaterial = new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide });
+const chromeMaterial = new THREE.MeshStandardMaterial({ color: '#d7dade', metalness: 1, roughness: 0.15 });
 // En el mismo orden que MAT en carGeometry.js.
-const carMaterials = [bodyMaterial, glassMaterial, headlightMaterial, taillightMaterial, trimMaterial];
+const carMaterials = [bodyMaterial, glassMaterial, headlightMaterial, taillightMaterial, trimMaterial, gapMaterial];
+function setBodyColor(c) {
+  bodyMaterial.color.set(c);
+  gapMaterial.color.set(c).multiplyScalar(0.4);
+}
+setBodyColor(params.color);
 const wheelMaterials = {
   neumatico: new THREE.MeshStandardMaterial({ color: '#18181a', roughness: 0.92 }),
   llanta: new THREE.MeshStandardMaterial({ color: '#c9ccd1', metalness: 1, roughness: 0.22 }),
@@ -100,7 +109,7 @@ function loadBase(key) {
   selected = null;
   setInfo(null);
   const base = BASES[key];
-  const { geometry, controlPoints, wheels: wheelRest } = buildCar(base);
+  const { geometry, controlPoints, wheels: wheelRest, extras: extraRest } = buildCar(base);
   const deformer = new Deformer(geometry);
   deformer.radius = params.radio;
 
@@ -140,13 +149,46 @@ function loadBase(key) {
     return { rest: w.pos, mesh };
   });
 
+  const extras = extraRest.map((e) => {
+    const mesh = buildExtra(e.tipo);
+    if (e.lado < 0) mesh.scale.x = -1;
+    group.add(mesh);
+    return { rest: e.pos, mesh };
+  });
+
   scene.add(group);
-  car = { group, body, wire, deformer, handleMeshes, wheels };
+  car = { group, body, wire, deformer, handleMeshes, wheels, extras };
   applyAll();
 }
 
+function buildExtra(tipo) {
+  const g = new THREE.Group();
+  if (tipo === 'retrovisor') {
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.1, 24, 16), bodyMaterial);
+    shell.scale.set(1.0, 0.62, 0.55);
+    shell.position.x = 0.1;
+    const glass = new THREE.Mesh(new THREE.CircleGeometry(0.085, 24), glassMaterial);
+    glass.scale.set(1.0, 0.62, 1);
+    glass.rotation.y = Math.PI;
+    glass.position.set(0.1, 0, -0.045);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.06), trimMaterial);
+    arm.position.x = -0.01;
+    for (const m of [shell, arm]) m.castShadow = true;
+    g.add(shell, glass, arm);
+  } else if (tipo === 'escape') {
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.12, 20, 1, true), chromeMaterial);
+    pipe.rotation.x = Math.PI / 2;
+    const inner = new THREE.Mesh(new THREE.CircleGeometry(0.034, 20), trimMaterial);
+    inner.rotation.y = Math.PI;
+    inner.position.z = -0.03;
+    g.add(pipe, inner);
+  }
+  return g;
+}
+
 function syncHandlesAndWheels() {
-  const { deformer, handleMeshes, wheels } = car;
+  const { deformer, handleMeshes, wheels, extras } = car;
+  for (const e of extras) deformer.deformPoint(e.rest, e.mesh.position);
   for (const m of handleMeshes) {
     if (m.userData.handle === selected?.userData.handle && transform.dragging) continue;
     deformer.handlePosition(m.userData.handle, m.position);
@@ -235,12 +277,12 @@ gui.add(params, 'base', Object.fromEntries(Object.entries(BASES).map(([k, b]) =>
   .name('Base')
   .onChange((k) => {
     params.color = BASES[k].color;
-    bodyMaterial.color.set(params.color);
+    setBodyColor(params.color);
     Object.assign(params, { largo: 1, ancho: 1, alto: 1 });
     gui.controllersRecursive().forEach((c) => c.updateDisplay());
     loadBase(k);
   });
-gui.addColor(params, 'color').name('Color').onChange((c) => bodyMaterial.color.set(c));
+gui.addColor(params, 'color').name('Color').onChange(setBodyColor);
 
 const fEdit = gui.addFolder('Edición');
 fEdit.add(params, 'simetria').name('Simetría').onChange(() => select(selected));
