@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { frontalOf, traseraOf } from '../bodyGenerator.js';
+import { glassPatches } from './glass.js';
 
 // Detalles de la carrocería: faros, pilotos, parrilla, toma de aire y
 // difusor. Son parches que se pegan a la carrocería (ver BodyDetails.js) y la
@@ -13,6 +14,8 @@ import { frontalOf, traseraOf } from '../bodyGenerator.js';
 // - direccion: hacia dónde se proyecta (hacia la carrocería).
 // - espejo: true si el dibujo se refleja (parche del lado izquierdo).
 // - luz: brillo de lo que se ilumina (emissiveIntensity).
+// - material: 'cristal' para lunas (toma el tintado elegido en el panel).
+// - pintar(canvas, W, H): opcional, dibuja la forma en lugar de DRAW.
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -26,6 +29,8 @@ function face(base, frame, t) {
 }
 
 export const DETAILS = {
+  lunas: glassPatches,
+
   faros(base, frame) {
     const f = frontalOf(base);
     const F = face(base, frame, 0.01);

@@ -12,6 +12,7 @@ import { detailTextures } from './details/textures.js';
 // transparencia), no la rejilla.
 
 const GRID = [56, 28];
+const GRID_CRISTAL = [72, 40];
 const LIFT = 0.0025; // separación sobre la pintura
 
 export class BodyDetails {
@@ -35,7 +36,7 @@ export class BodyDetails {
   }
 
   buildPatch(spec, bvh, geo) {
-    const [nu, nv] = GRID;
+    const [nu, nv] = spec.material === 'cristal' ? GRID_CRISTAL : GRID;
     const dir = spec.direccion.clone().normalize();
     const up = spec.arriba.clone().addScaledVector(dir, -spec.arriba.dot(dir)).normalize();
     const right = new THREE.Vector3().crossVectors(dir, up).negate(); // derecha vista desde el proyector
@@ -44,6 +45,7 @@ export class BodyDetails {
     const ray = new THREE.Ray();
     const tri = new THREE.Triangle();
     const bary = new THREE.Vector3();
+    const nrm = new THREE.Vector3();
     const n = (nu + 1) * (nv + 1);
     const verts = new Int32Array(n * 3).fill(-1); // vértices del triángulo tocado
     const coords = new Float32Array(n * 3);
@@ -58,11 +60,13 @@ export class BodyDetails {
         ray.set(o, dir);
         const hit = bvh.raycastFirst(ray, THREE.DoubleSide);
         uv[k * 2] = spec.espejo ? 1 - u : u;
-        uv[k * 2 + 1] = 1 - v;
+        uv[k * 2 + 1] = v;
         if (!hit || hit.distance > 1.5) continue;
         const f = hit.faceIndex;
         const a = idx[f * 3], b = idx[f * 3 + 1], c = idx[f * 3 + 2];
         tri.setFromAttributeAndIndices(pos, a, b, c);
+        // Superficies muy de canto al proyector estirarían el dibujo: fuera.
+        if (Math.abs(tri.getNormal(nrm).dot(dir)) < (spec.material === 'cristal' ? 0.42 : 0.15)) continue;
         tri.getBarycoord(hit.point, bary);
         verts.set([a, b, c], k * 3);
         coords.set([bary.x, bary.y, bary.z], k * 3);
@@ -83,7 +87,8 @@ export class BodyDetails {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setIndex(index);
-    const tex = detailTextures(spec.dibujo);
+    const glass = spec.material === 'cristal';
+    const tex = detailTextures(spec.dibujo, glass ? 1024 : 512, glass ? 512 : 256, spec.pintar);
     const mat = new THREE.MeshPhysicalMaterial({
       map: tex.map,
       emissiveMap: tex.emissiveMap,
@@ -99,6 +104,11 @@ export class BodyDetails {
       polygonOffsetFactor: -2,
       side: THREE.DoubleSide,
     });
+    if (glass) {
+      // Cristal: muy brillante para reflejar el estudio, con el tintado del panel.
+      Object.assign(mat, { emissiveMap: null, emissiveIntensity: 0, roughness: 0.03, metalness: 0.1, envMapIntensity: 1.6 });
+      mat.color = this.materials.lunaTinte;
+    }
     if (spec.dibujo === 'faro') {
       // Comparte el color con el material de faros: el tono elegido en el
       // panel (paints.js, LIGHT_TINTS) se aplica también aquí.
@@ -138,7 +148,7 @@ export class BodyDetails {
     for (const p of this.patches) {
       p.mesh.geometry.dispose();
       p.mesh.material.map.dispose();
-      p.mesh.material.emissiveMap.dispose();
+      p.mesh.material.emissiveMap?.dispose();
       p.mesh.material.dispose();
     }
   }

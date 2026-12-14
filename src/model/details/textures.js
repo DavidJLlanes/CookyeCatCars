@@ -243,7 +243,7 @@ function drawEmblem(g, cx, cy, r) {
 }
 
 /** Texturas de un detalle: { map, emissiveMap }. */
-export function detailTextures(dibujo, w = 512, h = 256) {
+export function detailTextures(dibujo, w = 512, h = 256, pintar = null) {
   const base = document.createElement('canvas');
   const luz = document.createElement('canvas');
   base.width = luz.width = w;
@@ -251,7 +251,8 @@ export function detailTextures(dibujo, w = 512, h = 256) {
   const lc = luz.getContext('2d');
   lc.fillStyle = '#000';
   lc.fillRect(0, 0, w, h);
-  DRAW[dibujo](base, luz, w, h);
+  if (pintar) pintar(base, w, h);
+  else DRAW[dibujo](base, luz, w, h);
   const tex = (c) => {
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;

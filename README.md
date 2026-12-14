@@ -12,6 +12,7 @@ Diseñador de coches 3D en el navegador. Partes de una de las ocho bases (compac
 - **Pintura**: paleta de colores, siete tipos de pintura (brillo, metalizado, perlado, candy, satinado, mate, cromado) y techo bicolor.
 - **Detalles**: tintado de lunas, molduras, color de faros, seis diseños de llanta y color de llantas y pinzas.
 - **Escena**: cinco entornos (sala de exposición con suelo espejo, estudio claro, neón, atardecer y nublado) y rejilla de medida opcional.
+- Las lunas (parabrisas, ventanillas con marco y pilar B, y luneta) se dibujan a partir de la forma del habitáculo, con contornos limpios.
 - Cada base trae faros LED, pilotos, parrilla con el emblema, toma de aire, difusor, retrovisores, manillas y doble escape. Van pegados a la carrocería y la siguen al deformarla.
 - El diseño se autoguarda en el navegador. En **Guardar y compartir**:
   - **Mis diseños**: guarda varios diseños con nombre y vuelve a abrirlos.
@@ -53,7 +54,7 @@ src/
     wheels.js            neumático y diseños de llanta (RIM_STYLES)
     materials.js         materiales compartidos y acabados de las piezas
     paints.js            tipos de pintura, paleta, lunas, molduras y faros
-    details/             faros, pilotos, parrilla, toma y difusor (colocación y dibujos)
+    details/             lunas (glass.js), faros, pilotos, parrilla, toma y difusor
     BodyDetails.js       pega esos detalles a la carrocería y los mueve con la deformación
     CarModel.js          coche montado: carrocería, ruedas, accesorios y anclajes
   editor/

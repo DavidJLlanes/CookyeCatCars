@@ -65,6 +65,7 @@ export function createMaterials() {
     freno: new THREE.MeshStandardMaterial({ color: '#55585e', metalness: 0.9, roughness: 0.4 }),
     pinza: new THREE.MeshStandardMaterial({ color: '#c41a1a', roughness: 0.4 }),
     techo: null,
+    lunaTinte: new THREE.Color('#5f6266'), // color de las lunas (details/glass.js)
     led: new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#eaf3ff', emissiveIntensity: 2.2, roughness: 0.2, side: ds }),
     rejilla: new THREE.MeshStandardMaterial({ color: '#ffffff', map: grilleTexture(), metalness: 0.4, roughness: 0.45, side: ds }),
     luzAux: new THREE.MeshStandardMaterial({ color: '#fffbe8', emissive: '#fff3c4', emissiveIntensity: 0.8 }),
@@ -101,6 +102,7 @@ export function createMaterials() {
       const g = GLASS_TINTS[d.lunas] ?? GLASS_TINTS.oscuro;
       m.cristal.color.set(g.color);
       m.cristal.metalness = g.metalness;
+      m.lunaTinte.set(g.color).lerp(new THREE.Color('#ffffff'), 0.22);
 
       const t = TRIM_OPTIONS[d.molduras] ?? TRIM_OPTIONS.negroMate;
       m.plastico.color.set(t.color);

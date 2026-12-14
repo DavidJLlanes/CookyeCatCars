@@ -67,6 +67,38 @@ const TRASERA = {
 export const frontalOf = (base) => ({ ...FRONTAL, ...base.frontal });
 export const traseraOf = (base) => ({ ...TRASERA, ...base.trasera });
 
+/**
+ * Medidas del habitáculo de una base, para colocar las lunas.
+ * t va de 0 (morro) a 1 (trasera); las alturas en metros.
+ */
+export function greenhouseOf(base) {
+  const gh = (t) => Math.max(0, sampleCurve(base.habitaculo, t));
+  const ghMax = curveMax(base.habitaculo);
+  let tFlat0 = 1, tFlat1 = 0;
+  for (let t = 0; t <= 1; t += 0.002) {
+    if (gh(t) > ghMax * 0.85) { tFlat0 = Math.min(tFlat0, t); tFlat1 = Math.max(tFlat1, t); }
+  }
+  let tWs = tFlat0; // parabrisas a media altura
+  for (let t = tFlat0; t > 0; t -= 0.002) { if (gh(t) < ghMax * 0.5) { tWs = t; break; } }
+  let tCowl = 0; // base del parabrisas
+  for (let t = tFlat0; t > 0; t -= 0.002) { if (gh(t) < 0.03) { tCowl = t; break; } }
+  let tTail = 1; // fin del habitáculo por detrás (1 si llega a la trasera)
+  for (let t = tFlat1; t <= 1; t += 0.002) { if (gh(t) < 0.03) { tTail = t; break; } }
+  const at = (t) => sectionPoints(base, t).pts;
+  return {
+    ghMax, tFlat0, tFlat1, tWs, tCowl, tTail,
+    tB: tFlat0 + (tFlat1 - tFlat0) * 0.38,
+    hatch: tTail >= 0.999, // la zaga es un portón vertical
+    gh,
+    /** Línea de cintura (base de las ventanillas). */
+    cintura: (t) => at(t)[6],
+    /** Borde lateral del techo. */
+    techoLado: (t) => at(t)[7],
+    /** Centro del techo. */
+    techoCentro: (t) => at(t)[8],
+  };
+}
+
 /** Puntos de control de la media sección en la estación t. */
 function sectionPoints(base, t) {
   // Aletas: el hombro sube y sale un poco sobre cada rueda.
@@ -304,12 +336,8 @@ export function buildCar(base, { rings = 260 } = {}) {
     if (zona === 'costado' && k < K.talonera + 2) return MAT.plastico; // faldón lateral
     if (ring == null) return MAT.carroceria;
 
-    if (zona === 'ventanilla' && sec.gh > 0.12 && slope < 0.5 && k > K.cintura) {
-      if (base.puertas !== 2 && Math.abs(t - tB) < 0.012) return MAT.marco; // pilar B negro
-      return MAT.cristal;
-    }
-    if (zona === 'ventanilla' && k === K.cintura && sec.gh > 0.12 && slope < 0.5) return MAT.marco; // moldura de cintura
-    if (zona === 'techo' && slope > 0.45 && k > K.techo && sec.gh > 0.04 && sec.gh < ghMax * 0.88) return MAT.cristal;
+    // Las lunas no son parte de la malla: son parches con su forma dibujada
+    // (ver details/glass.js), así tienen contornos limpios.
     if ((zona === 'costado' || zona === 'costadoAlto' || zona === 'hombro') && gapRings.has(ring) && k > K.talonera) return MAT.junta;
     if (base.lona && t > base.lona[0] && t < base.lona[1] && (zona === 'ventanilla' || zona === 'techo')) return MAT.plastico; // lona
     if (zona === 'techo' && sec.gh > ghMax * 0.6) return MAT.techo;
