@@ -240,6 +240,7 @@ export function buildCar(base, { rings = 230 } = {}) {
   const indices = [];
   const geometry = new THREE.BufferGeometry();
   byMat.forEach((list, mat) => {
+    if (!list.length) return; // sin grupos vacíos (el path tracer no los admite)
     geometry.addGroup(indices.length, list.length, mat);
     for (const v of list) indices.push(v);
   });

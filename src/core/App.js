@@ -9,6 +9,8 @@ import { PartsManager } from '../parts/PartsManager.js';
 import { Panel } from '../ui/Panel.js';
 import { InfoBox } from '../ui/InfoBox.js';
 import { enableAutosave, loadLocal, deserialize } from '../io/designStore.js';
+import { readSharedDesign } from '../io/share.js';
+import { FinalRender } from '../render/FinalRender.js';
 
 // Aplicación: crea los módulos y los conecta.
 //
@@ -21,6 +23,7 @@ import { enableAutosave, loadLocal, deserialize } from '../io/designStore.js';
 //   render/   capturas (y, más adelante, render final)
 
 export const DEFAULT_DESIGN = {
+  nombre: 'Mi coche',
   base: 'berlina',
   color: BASES.berlina.color,
   simetria: true,
@@ -51,22 +54,39 @@ export class App {
     this.selection = new Selection(this.viewport, this.events);
     this.controlPoints = new ControlPoints(this);
     this.parts = new PartsManager(this);
+    this.finalRender = new FinalRender(this);
     this.car = null;
 
     this.loadBase(this.design.base);
-    let restored = false;
-    try {
-      restored = deserialize(this, loadLocal(), BASES);
-    } catch (err) {
-      console.warn('No se pudo recuperar el diseño guardado', err);
-      this.loadBase(DEFAULT_DESIGN.base, { keepParts: false });
-    }
-    if (!restored) this.applyLook();
+    if (!this.load(loadLocal())) this.applyLook();
     this.panel = new Panel(this);
     this.panel.refresh();
     this.info = new InfoBox(this, infoEl);
     enableAutosave(this);
     this.viewport.start();
+
+    // Un enlace compartido (#d=…) tiene prioridad sobre el diseño autoguardado.
+    readSharedDesign().then((data) => {
+      if (data && this.load(data)) this.events.emit('design:loaded', { origen: 'enlace' });
+    });
+  }
+
+  /** Carga un diseño serializado. Devuelve false si no es válido. */
+  load(data) {
+    if (!data) return false;
+    try {
+      const ok = deserialize(this, data, BASES);
+      if (ok) {
+        this.applyLook();
+        this.controlPoints.setVisible(this.design.verPuntos);
+        this.panel?.refresh();
+      }
+      return ok;
+    } catch (err) {
+      console.warn('No se pudo cargar el diseño', err);
+      this.loadBase(DEFAULT_DESIGN.base, { keepParts: false });
+      return false;
+    }
   }
 
   /** Cambia de base. Las piezas se vuelven a anclar en la nueva carrocería. */

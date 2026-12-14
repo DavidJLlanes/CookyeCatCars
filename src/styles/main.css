@@ -6,3 +6,26 @@ html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, 
   background: rgba(20, 22, 26, 0.78); color: #f2f3f5; font-size: 13px; line-height: 1.45;
   pointer-events: none;
 }
+
+.toast {
+  position: fixed; top: 16px; left: 50%; transform: translate(-50%, -20px);
+  padding: 8px 16px; border-radius: 8px; background: rgba(20, 22, 26, 0.88); color: #fff;
+  font-size: 13px; opacity: 0; transition: opacity 0.2s, transform 0.2s; pointer-events: none; z-index: 20;
+}
+.toast.visible { opacity: 1; transform: translate(-50%, 0); }
+
+.render-overlay {
+  position: fixed; left: 16px; top: 16px; width: 300px; padding: 14px 16px; border-radius: 10px;
+  background: rgba(20, 22, 26, 0.9); color: #f2f3f5; font-size: 13px; display: none; z-index: 15;
+}
+.render-overlay.visible { display: block; }
+.render-title { font-weight: 600; margin-bottom: 8px; }
+.render-bar { height: 6px; border-radius: 3px; background: #33373e; overflow: hidden; }
+.render-fill { height: 100%; width: 0; background: #ff7a00; transition: width 0.2s; }
+.render-status { margin: 8px 0 10px; color: #c9ccd1; }
+.render-actions { display: flex; gap: 8px; }
+.render-actions button {
+  flex: 1; padding: 6px 8px; border: 0; border-radius: 6px; background: #3a3f47; color: #fff; cursor: pointer; font: inherit;
+}
+.render-actions button:disabled { opacity: 0.4; cursor: default; }
+.render-actions button[data-act="download"]:not(:disabled) { background: #ff7a00; }

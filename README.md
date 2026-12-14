@@ -12,7 +12,14 @@ Diseñador de coches 3D en el navegador. Partes de una base (berlina, deportivo 
 - **Pintura**: paleta de colores, siete tipos de pintura (brillo, metalizado, perlado, candy, satinado, mate, cromado) y techo bicolor.
 - **Detalles**: tintado de lunas, molduras, color de faros, cinco diseños de llanta y color de llantas y pinzas.
 - **Escena**: cuatro entornos de luz.
-- El diseño se guarda solo en el navegador. **Captura PNG** descarga una imagen a doble resolución.
+- El diseño se autoguarda en el navegador. En **Guardar y compartir**:
+  - **Mis diseños**: guarda varios diseños con nombre y vuelve a abrirlos.
+  - **Copiar enlace para compartir**: el diseño va comprimido dentro del enlace, sin servidor.
+  - **Exportar / Importar diseño (.json)**.
+  - **Exportar modelo 3D**: `.glb` (Blender y otros programas) y `.stl` (impresión 3D).
+- En **Imagen y render**:
+  - **Captura rápida**: PNG a doble resolución del visor.
+  - **Render final**: path tracing con calidad (muestras) y resolución a elegir, con barra de progreso y descarga en PNG.
 - **Esc** deselecciona.
 
 ## Desarrollo
@@ -47,9 +54,17 @@ src/
     definitions/         piezas por categoría: aero, carrocería, techo, luces
     shapes.js            ayudas geométricas para piezas
     PartsManager.js      piezas colocadas, anclaje, simetría y guardado
-  ui/                    panel (lil-gui) y recuadro de ayuda
-  io/designStore.js      formato JSON del diseño y autoguardado
-  render/capture.js      capturas (aquí irá el render final)
+  ui/                    panel (lil-gui), ayuda, avisos y ventana del render
+  io/
+    designStore.js       formato JSON del diseño y autoguardado
+    library.js           Mis diseños (guardados con nombre)
+    share.js             enlace para compartir (diseño comprimido en la URL)
+    modelExport.js       exportar GLB y STL
+    files.js             descargar y abrir archivos
+  render/
+    capture.js           captura rápida
+    FinalRender.js       render final con path tracing
+    helpers.js           oculta las ayudas del editor al capturar
   styles/
 ```
 
@@ -62,7 +77,9 @@ Cómo ampliar sin tocar el resto:
 - **Nuevo tipo de pintura, color, tintado, moldura o faro**: una entrada en `src/model/paints.js`.
 - **Nuevo entorno de luz**: una entrada en `src/core/environments.js`.
 - **Nueva herramienta del editor**: registrar un proveedor en `Selection` y escuchar los eventos de `EventBus`.
-- **Exportar o compartir diseños** (paso 4): usar `serialize`/`deserialize` de `src/io/designStore.js`.
+- **Nuevo formato de exportación**: un módulo en `src/io/` y un botón en `buildDesign` de `src/ui/Panel.js`.
+
+Nota: `three-gpu-pathtracer` está fijado en la 0.0.28, la última versión con el path tracer para WebGL (las siguientes solo funcionan con WebGPU).
 
 ## Despliegue en el VPS (Ubuntu)
 
@@ -91,4 +108,4 @@ La app usa rutas relativas, así que funciona servida desde cualquier subcarpeta
 1. ✅ Prototipo de edición: bases, puntos de control, deformación suave y simetría.
 2. ✅ Piezas añadibles: alerones, faldones, difusor, splitter, tomas de aire, ensanches, techo, luces y llantas.
 3. ✅ Ocho bases (compacto, berlina, familiar, coupé, deportivo, monovolumen, SUV y pickup), pinturas, colores, detalles y entornos.
-4. Guardar, compartir y render final (PNG en alta resolución, con opción de path tracing).
+4. ✅ Guardar, compartir y render final: Mis diseños, enlace para compartir, JSON, GLB, STL, captura y path tracing.

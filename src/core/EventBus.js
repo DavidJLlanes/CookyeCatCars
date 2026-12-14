@@ -6,6 +6,7 @@
 //   car:deformed       la carrocería se ha deformado o reescalado
 //   selection:changed  { kind: 'handle' | 'part' | null, object }
 //   design:changed     algo del diseño ha cambiado (para autoguardado)
+//   design:loaded      se ha cargado un diseño completo { origen }
 
 export class EventBus {
   constructor() {

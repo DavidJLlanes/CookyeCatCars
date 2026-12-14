@@ -46,6 +46,8 @@ export class Viewport {
     Object.assign(this, { renderer, scene, camera, orbit, sun, ground });
     this.setEnvironment('estudioClaro');
     this.beforeRender = new Set();
+    // Si se asigna, sustituye al dibujado normal (lo usa el render final).
+    this.renderOverride = null;
 
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
@@ -94,6 +96,10 @@ export class Viewport {
 
   start() {
     this.renderer.setAnimationLoop(() => {
+      if (this.renderOverride) {
+        this.renderOverride();
+        return;
+      }
       this.orbit.update();
       this.render();
     });

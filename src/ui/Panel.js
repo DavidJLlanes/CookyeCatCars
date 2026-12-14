@@ -5,6 +5,13 @@ import { PAINT_FINISHES, PALETTE, GLASS_TINTS, TRIM_OPTIONS, LIGHT_TINTS } from 
 import { ENVIRONMENTS } from '../core/environments.js';
 import { PARTS } from '../parts/catalog.js';
 import { capture } from '../render/capture.js';
+import { serialize } from '../io/designStore.js';
+import { saveDesign, listDesigns, getDesign, deleteDesign } from '../io/library.js';
+import { shareLink, copyToClipboard } from '../io/share.js';
+import { download, pickTextFile, slug } from '../io/files.js';
+import { exportGLB, exportSTL } from '../io/modelExport.js';
+import { RenderOverlay } from './RenderOverlay.js';
+import { toast } from './Toast.js';
 
 /** { nombre visible: clave } a partir de un catálogo { clave: { nombre } }. */
 const options = (catalog) => Object.fromEntries(Object.entries(catalog).map(([k, v]) => [v.nombre, k]));
@@ -25,6 +32,7 @@ export class Panel {
     this.buildParts();
     this.buildSelectedPart();
     this.buildDesign();
+    this.buildRender();
   }
 
   refresh() {
@@ -147,8 +155,68 @@ export class Panel {
 
   buildDesign() {
     const { app } = this;
-    const f = this.gui.addFolder('Diseño');
-    f.add({ shot: () => capture(app) }, 'shot').name('📷 Captura PNG');
-    f.add({ reset: () => app.newDesign() }, 'reset').name('Nuevo diseño');
+    const d = app.design;
+    const f = this.gui.addFolder('Guardar y compartir');
+    f.add(d, 'nombre').name('Nombre');
+
+    const lib = { elegido: '' };
+    const save = () => {
+      saveDesign(d.nombre || 'Sin nombre', serialize(app));
+      refreshList();
+      toast(`Guardado «${d.nombre}» en Mis diseños`);
+    };
+    f.add({ save }, 'save').name('💾 Guardar en Mis diseños');
+    let cList = null;
+    let cLoad = null;
+    const refreshList = () => {
+      const names = listDesigns();
+      lib.elegido = names.includes(lib.elegido) ? lib.elegido : (names[0] ?? '');
+      cList?.destroy();
+      cList = f.add(lib, 'elegido', names.length ? names : ['(vacío)']).name('Mis diseños');
+      // lil-gui añade el control al final: se recoloca encima de «Abrir».
+      if (cLoad) cLoad.domElement.before(cList.domElement);
+    };
+    cLoad = f.add({ load: () => {
+      const data = getDesign(lib.elegido);
+      if (data && app.load(data)) toast(`Cargado «${lib.elegido}»`);
+    } }, 'load').name('Abrir');
+    f.add({ del: () => {
+      if (!getDesign(lib.elegido)) return;
+      deleteDesign(lib.elegido);
+      toast(`Borrado «${lib.elegido}»`);
+      refreshList();
+    } }, 'del').name('Borrar de Mis diseños');
+    refreshList();
+
+    f.add({ share: async () => {
+      const link = await shareLink(serialize(app));
+      const ok = await copyToClipboard(link);
+      toast(ok ? 'Enlace copiado al portapapeles' : 'No se pudo copiar: el enlace está en la barra de direcciones');
+      if (!ok) history.replaceState(null, '', link);
+    } }, 'share').name('🔗 Copiar enlace para compartir');
+    f.add({ exp: () => download(JSON.stringify(serialize(app), null, 2), `${slug(d.nombre)}.json`, 'application/json') }, 'exp').name('Exportar diseño (.json)');
+    f.add({ imp: async () => {
+      try {
+        const data = JSON.parse(await pickTextFile());
+        toast(app.load(data) ? 'Diseño importado' : 'El archivo no es un diseño válido');
+      } catch {
+        toast('No se pudo leer el archivo');
+      }
+    } }, 'imp').name('Importar diseño (.json)');
+    f.add({ glb: () => exportGLB(app).then(() => toast('Modelo GLB exportado')) }, 'glb').name('Exportar modelo 3D (.glb)');
+    f.add({ stl: () => { exportSTL(app); toast('Modelo STL exportado'); } }, 'stl').name('Exportar para impresión 3D (.stl)');
+    f.add({ reset: () => { app.newDesign(); toast('Diseño nuevo'); } }, 'reset').name('Nuevo diseño');
+    f.close();
+  }
+
+  buildRender() {
+    const { app } = this;
+    const f = this.gui.addFolder('Imagen y render');
+    const opts = { calidad: 256, resolucion: 1 };
+    f.add({ shot: () => capture(app) }, 'shot').name('📷 Captura rápida (PNG)');
+    f.add(opts, 'calidad', { 'Borrador (64)': 64, 'Media (256)': 256, 'Alta (1024)': 1024, 'Máxima (4096)': 4096 }).name('Calidad del render');
+    f.add(opts, 'resolucion', { Pantalla: 1, 'x1,5': 1.5, x2: 2 }).name('Resolución');
+    f.add({ go: () => this.renderOverlay.open({ samples: opts.calidad, scale: opts.resolucion }) }, 'go').name('✨ Render final');
+    this.renderOverlay = new RenderOverlay(app);
   }
 }
