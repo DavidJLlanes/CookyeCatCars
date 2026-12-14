@@ -28,13 +28,15 @@ export class Toolbar {
       device.compact && { id: 'panel', icon: '☰', label: 'Panel', action: onTogglePanel },
       { id: 'undo', icon: '↶', label: 'Deshacer (Ctrl+Z)', action: () => app.history.undo() },
       { id: 'redo', icon: '↷', label: 'Rehacer (Ctrl+Y)', action: () => app.history.redo() },
+      { id: 'historial', icon: '🕘', label: 'Historial con miniaturas (H)', action: () => { app.historyStrip.toggle(); sync(); } },
       { id: 'points', icon: '◉', label: 'Puntos (P)', action: togglePoints },
-      { id: 'view', icon: '🎥', label: 'Cambiar vista (1-6)', action: () => {
+      // En móvil se gira con el dedo y las vistas están en el panel: un botón menos.
+      !device.compact && { id: 'view', icon: '🎥', label: 'Cambiar vista (1-6)', action: () => {
         viewIndex = (viewIndex + 1) % viewKeys.length;
         app.viewport.setView(viewKeys[viewIndex]);
       } },
       { id: 'compare', icon: '◐', label: 'Comparar con la de serie (mantén pulsado o tecla B)', hold: (on) => app.compare(on) },
-      { id: 'random', icon: '🎲', label: 'Coche al azar (R)', action: () => randomCar() },
+      { id: 'random', icon: '🎲', label: 'Diseño al azar para esta base (R)', action: () => randomCar() },
       { id: 'drive', icon: '🏁', label: 'Conducir (C)', action: () => app.drive.enter() },
       { id: 'shot', icon: '📷', label: 'Foto (opciones en Fotos)', action: () => photo(app) },
       { id: 'gallery', icon: '🌍', label: 'Galería online', action: () => app.gallery.open() },
@@ -66,6 +68,7 @@ export class Toolbar {
       const k = e.key.toLowerCase();
       if (k === 'p') togglePoints();
       if (k === 'r') randomCar();
+      if (k === 'h') { app.historyStrip.toggle(); sync(); }
       if (k === 'c') app.drive.enter();
       if (k === 'b' && !e.repeat) app.compare(true);
     });
@@ -76,6 +79,7 @@ export class Toolbar {
       this.buttons.undo.disabled = !h.canUndo;
       this.buttons.redo.disabled = !h.canRedo;
       this.buttons.points.classList.toggle('on', app.design.verPuntos);
+      this.buttons.historial.classList.toggle('on', !!app.historyStrip?.open);
     };
     app.events.on('history:changed', sync);
     app.events.on('design:changed', sync);

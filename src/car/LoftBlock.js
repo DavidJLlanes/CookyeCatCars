@@ -40,6 +40,9 @@ export class LoftBlock {
     // Vértices editables: [anillo][punto] (solo lado derecho en simétrico).
     this.rest = def.anillos.map((a) => a.puntos.map(([x, y]) => new V3(x, y, a.z)));
     this.verts = this.rest.map((r) => r.map((p) => p.clone()));
+    // Asimetría (solo en 'simetrico'): cuánto se aparta el lado izquierdo
+    // del espejo exacto del derecho, por vértice. Todo ceros = simétrico.
+    this.offL = this.rest.map((r) => r.map(() => new V3()));
     this.m = this.rest[0].length;
     this.buildRingMap();
   }
@@ -69,13 +72,29 @@ export class LoftBlock {
     this.n = full.length;
   }
 
+  /** ¿Admite que su lado izquierdo sea distinto? */
+  get asimetrico() { return this.modo === 'simetrico'; }
+
+  /** Posición del vértice izquierdo (espejo de k) en el anillo i. */
+  leftPoint(i, k, out = new V3()) {
+    out.copy(this.verts[i][k]);
+    out.x = -out.x;
+    return out.add(this.offL[i][k]);
+  }
+
+  /** ¿Tiene el lado izquierdo distinto del derecho? */
+  get isAsym() { return this.offL.some((r) => r.some((o) => o.lengthSq() > 1e-10)); }
+
   isCenter(k) { return this.modo === 'simetrico' && this.rest[0][k].x === 0; }
 
   /** Posición del punto completo n del anillo i (copia en espejo si toca). */
   P(i, n, out = new V3()) {
     const f = this.full[((n % this.n) + this.n) % this.n];
     out.copy(this.verts[i][f.k]);
-    if (f.mirror) out.x = -out.x;
+    if (f.mirror) {
+      out.x = -out.x;
+      out.add(this.offL[i][f.k]);
+    }
     return out;
   }
 

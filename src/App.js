@@ -4,7 +4,9 @@ import { ModularCar } from './car/Car.js';
 import { BASES, DEFAULT_BASE } from './bases/index.js';
 import { SLOTS, conflictsWith } from './parts/index.js';
 import { randomDesign, randomParts, randomName } from './car/random.js';
+import { PLANTILLAS, templateParts, templateStickers } from './car/templates.js';
 import { toast } from './ui/Toast.js';
+import { device } from './core/device.js';
 import { sound } from './core/sound.js';
 import { createMaterials, applyDesign } from './car/materials.js';
 import { Handles } from './editor/Handles.js';
@@ -20,6 +22,7 @@ import { InfoBox } from './ui/InfoBox.js';
 import { Tutorial } from './ui/Tutorial.js';
 import { TUTORIAL } from './ui/tutorialSteps.js';
 import { Gallery } from './ui/Gallery.js';
+import { HistoryStrip } from './ui/HistoryStrip.js';
 import { Drive } from './drive/Drive.js';
 
 // Editor de coches modular low-poly: crea los módulos y los conecta.
@@ -63,6 +66,7 @@ export const DEFAULT_DESIGN = {
   // Solo interfaz (no se guardan con el diseño, ver io/design.js):
   verPuntos: true,
   verRejilla: false,
+  simetria: true, // al arrastrar un punto, el otro lado se mueve en espejo
   plataforma: false,
   girar: false,
   lucesColor: false,
@@ -88,6 +92,7 @@ export class App {
     this.tutorial = new Tutorial(TUTORIAL);
     this.drive = new Drive(this);
     this.gallery = new Gallery(this);
+    this.historyStrip = new HistoryStrip(this);
     this.toolbar = new Toolbar(this, {
       onHelp: () => this.tutorial.openHelp(),
       onTogglePanel: () => this.panel.toggleSheet(),
@@ -134,6 +139,13 @@ export class App {
     if (forma) this.car.setShape(forma);
     this.viewport.scene.add(this.car.group);
     this.viewport.setFootprint(...this.car.footprint());
+    // Bases grandes (autobús, camión) o pequeñas (kart): cámara a su distancia.
+    const dist = BASES[id].camara?.distancia ?? 8;
+    const cam = this.viewport.camera, t = this.viewport.orbit.target;
+    if (Math.abs(cam.position.distanceTo(t) - dist) > 0.5 && this.lastBase !== id) {
+      cam.position.sub(t).setLength(dist * (device.compact ? 1.35 : 1)).add(t);
+    }
+    this.lastBase = id;
     this.handles.rebuild();
     this.applyLook();
     this.events.emit('car:built');
@@ -260,11 +272,36 @@ export class App {
     }
   }
 
-  /** Coche al azar: base, colores, ruedas y piezas (ver car/random.js). */
+  /** Viste el coche con una plantilla de estilo (car/templates.js). Base y forma no cambian. */
+  applyTemplate(key) {
+    const t = PLANTILLAS[key];
+    if (!t) return;
+    const keepUI = Object.fromEntries(UI_ONLY.map((k) => [k, this.design[k]]));
+    const forma = this.car.getShape();
+    const { base, nombre } = this.design;
+    this.design = { ...structuredClone(DEFAULT_DESIGN), ...keepUI, ...t.ajustes, base, nombre };
+    this.loadBase(base, { forma });
+    this.design.piezas = templateParts(this.car, t.piezas ?? {});
+    this.car.setParts(this.design.piezas);
+    this.design.pegatinas = templateStickers(this.car, t.pegatinas);
+    this.car.design.pegatinas = this.design.pegatinas;
+    this.car.updateStickers();
+    this.handles.rebuild();
+    this.applyLook();
+    this.panel?.refresh(true);
+    sound.random();
+    this.changed();
+  }
+
+  /**
+   * Diseño al azar sobre la base elegida: colores, ruedas y piezas (ver
+   * car/random.js). La base y la forma se quedan como están.
+   */
   randomize() {
     const keepUI = Object.fromEntries(UI_ONLY.map((k) => [k, this.design[k]]));
-    this.design = { ...structuredClone(DEFAULT_DESIGN), ...keepUI, ...randomDesign() };
-    this.loadBase(this.design.base);
+    const forma = this.car.getShape();
+    this.design = { ...structuredClone(DEFAULT_DESIGN), ...keepUI, ...randomDesign(this.design.base) };
+    this.loadBase(this.design.base, { forma });
     this.design.piezas = randomParts(this.car);
     this.design.nombre = randomName();
     sound.random();

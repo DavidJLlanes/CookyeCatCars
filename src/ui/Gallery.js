@@ -13,6 +13,32 @@ const API = new URL('api/', document.baseURI).href;
 const AUTOR = 'cookyecatcars:autor';
 const CLAVE = 'cookyecatcars:clave'; // moderación (solo en esta sesión)
 
+/**
+ * Identidad de autor sin cuentas: un código secreto guardado en este
+ * navegador. La galería publica solo su resumen (perfil), que agrupa tus
+ * coches sin que nadie pueda publicar en tu nombre sin el código.
+ */
+function autorId() {
+  let id = localStorage.getItem('cookyecatcars:autorId');
+  if (!id) {
+    const b = crypto.getRandomValues(new Uint8Array(18));
+    id = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    localStorage.setItem('cookyecatcars:autorId', id);
+  }
+  return id;
+}
+
+/** Mi perfil público (el mismo cálculo que hace el servidor). */
+async function miPerfil() {
+  const guardado = localStorage.getItem('cookyecatcars:perfil');
+  if (guardado) return guardado;
+  if (!crypto.subtle) return null;
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`perfil:${autorId()}`));
+  const hex = [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 12);
+  localStorage.setItem('cookyecatcars:perfil', hex);
+  return hex;
+}
+
 /** Enlace para compartir un coche: página con vista previa que abre la app. */
 export const carLink = (id) => `${API}coche/${encodeURIComponent(id)}`;
 
@@ -62,7 +88,11 @@ export class Gallery {
         <nav>
           <button type="button" data-orden="recientes">Recientes</button>
           <button type="button" data-orden="votos">Más votados</button>
+          <button type="button" data-act="mine">Mis coches</button>
+          <input type="search" class="gallery-q" placeholder="Buscar por nombre o autor" maxlength="40">
+          <select class="gallery-base" aria-label="Filtrar por base"><option value="">Todas las bases</option>${Object.entries(BASES).map(([k, b]) => `<option value="${k}">${esc(b.nombre)}</option>`).join('')}</select>
         </nav>
+        <div class="gallery-filter" hidden></div>
         <div class="gallery-grid"></div>
         <div class="gallery-more"><button type="button" data-act="more">Ver más</button></div>
         <footer><button type="button" class="link" data-act="admin">Moderar</button></footer>
@@ -72,6 +102,25 @@ export class Gallery {
     this.grid = el.querySelector('.gallery-grid');
     this.week = el.querySelector('.gallery-week');
     this.more = el.querySelector('.gallery-more');
+    this.filtro = { q: '', base: '', perfil: '', autor: '' };
+    this.filterEl = el.querySelector('.gallery-filter');
+    let t = null;
+    el.querySelector('.gallery-q').addEventListener('input', (e) => {
+      clearTimeout(t);
+      t = setTimeout(() => { this.filtro.q = e.target.value.trim(); this.load(0); }, 300);
+    });
+    el.querySelector('.gallery-base').addEventListener('change', (e) => { this.filtro.base = e.target.value; this.load(0); });
+    el.querySelector('[data-act="mine"]').onclick = async () => {
+      const perfil = await miPerfil();
+      if (!perfil) return toast('Publica un coche primero');
+      this.showProfile(perfil, 'ti');
+    };
+    this.filterEl.addEventListener('click', (e) => { if (e.target.closest('button')) this.showProfile('', ''); });
+    // Cuenta la visita (una por sesión; sin datos personales). Si no hay galería, nada.
+    if (!sessionStorage.getItem('cookyecatcars:visita')) {
+      sessionStorage.setItem('cookyecatcars:visita', '1');
+      fetch(`${API}visita`, { method: 'POST' }).catch(() => {});
+    }
     const form = el.querySelector('form');
     form.autor.value = localStorage.getItem(AUTOR) ?? '';
     form.onsubmit = (e) => { e.preventDefault(); this.publish(form.autor.value, form.querySelector('button')); };
@@ -89,6 +138,7 @@ export class Gallery {
       else if (act === 'open') this.openCar(id);
       else if (act === 'share') this.share(id, card.querySelector('b')?.textContent);
       else if (act === 'report') this.report(id);
+      else if (act === 'author') this.showProfile(e.target.closest('[data-perfil]').dataset.perfil, e.target.closest('[data-perfil]').textContent);
       else if (act === 'del') {
         // Borrar pide un segundo toque (sin diálogos del navegador).
         const b = e.target.closest('button');
@@ -129,7 +179,7 @@ export class Gallery {
         <img src="${API}galeria/${encodeURIComponent(c.id)}/foto" alt="${esc(c.nombre)}" loading="lazy">
         <div class="info">
           <b>${esc(c.nombre)}</b>
-          <span>${esc(c.autor)} · ${esc(BASES[c.base]?.nombre ?? c.base)}</span>
+          <span>${c.perfil ? `<button type="button" class="link author" data-act="author" data-perfil="${esc(c.perfil)}">${esc(c.autor)}</button>` : esc(c.autor)} · ${esc(BASES[c.base]?.nombre ?? c.base)}</span>
           ${c.origen ? `<span class="remix">🔁 Remezcla de «${esc(c.origen.nombre)}» (${esc(c.origen.autor)})</span>` : ''}
           ${this.admin ? `<span class="mod">${c.oculto ? '🚫 Oculto · ' : ''}⚑ ${c.denuncias ?? 0} denuncias</span>` : ''}
         </div>
@@ -149,9 +199,15 @@ export class Gallery {
     for (const b of this.el.querySelectorAll('[data-orden]')) b.classList.toggle('on', b.dataset.orden === this.orden);
     if (pagina === 0) this.grid.innerHTML = '<p class="msg">Cargando…</p>';
     try {
-      const r = await api(`galeria?orden=${this.orden}&pagina=${pagina}`);
+      const f = this.filtro;
+      const qs = new URLSearchParams({ orden: this.orden, pagina });
+      if (f.q) qs.set('q', f.q);
+      if (f.base) qs.set('base', f.base);
+      if (f.perfil) qs.set('perfil', f.perfil);
+      const r = await api(`galeria?${qs}`);
       const html = r.coches.map((c) => this.card(c)).join('');
-      if (pagina === 0) this.grid.innerHTML = html || '<p class="msg">Todavía no hay coches. ¡Publica el primero!</p>';
+      const filtrando = f.q || f.base || f.perfil;
+      if (pagina === 0) this.grid.innerHTML = html || `<p class="msg">${filtrando ? 'No hay coches con ese filtro.' : 'Todavía no hay coches. ¡Publica el primero!'}</p>`;
       else this.grid.insertAdjacentHTML('beforeend', html);
       this.more.hidden = (pagina + 1) * 24 >= r.total;
     } catch {
@@ -174,7 +230,8 @@ export class Gallery {
     try {
       localStorage.setItem(AUTOR, autor);
       const foto = await thumbnail(app);
-      const c = await api('galeria', { method: 'POST', body: JSON.stringify({ nombre: app.design.nombre, autor, diseno: serialize(app), foto, origen: app.design.origen?.id }) });
+      const c = await api('galeria', { method: 'POST', body: JSON.stringify({ nombre: app.design.nombre, autor, autorId: autorId(), diseno: serialize(app), foto, origen: app.design.origen?.id }) });
+      if (c.perfil) localStorage.setItem('cookyecatcars:perfil', c.perfil);
       sound.vote();
       toast(`«${c.nombre}» ya está en la galería`);
       this.orden = 'recientes';
@@ -218,6 +275,14 @@ export class Gallery {
     }
   }
 
+  /** Filtra por autor ('' quita el filtro). */
+  showProfile(perfil, nombre) {
+    this.filtro.perfil = perfil;
+    this.filterEl.hidden = !perfil;
+    this.filterEl.innerHTML = perfil ? `Coches de <b>${esc(nombre)}</b> <button type="button" aria-label="Quitar filtro">✕ Ver todos</button>` : '';
+    this.load(0);
+  }
+
   /** Copia el enlace del coche (o abre el menú de compartir del móvil). */
   async share(id, nombre) {
     const url = carLink(id);
@@ -252,7 +317,12 @@ export class Gallery {
       const r = await api('admin', { clave });
       this.admin = true;
       this.el.classList.add('admin');
-      this.week.innerHTML = '<h3>🛡 Moderación <small>ordenados por denuncias</small></h3>';
+      const t = r.totales ?? {};
+      const filas = (r.semanas ?? []).map((w) => `<tr><td>${esc(w.semana)}</td><td>${w.visitas}</td><td>${w.publicados}</td><td>${w.votos}</td></tr>`).join('');
+      this.week.innerHTML = `<h3>🛡 Moderación</h3>
+        <p class="gallery-totals">${t.coches ?? 0} coches · ${t.ocultos ?? 0} ocultos · ${t.votos ?? 0} votos</p>
+        ${filas ? `<table class="gallery-stats"><tr><th>Semana del</th><th>Visitas</th><th>Publicados</th><th>Votos</th></tr>${filas}</table>` : ''}
+        <h3>Coches <small>ordenados por denuncias</small></h3>`;
       this.grid.innerHTML = r.coches.map((c) => this.card(c)).join('') || '<p class="msg">No hay coches.</p>';
       this.more.hidden = true;
     } catch (e) {

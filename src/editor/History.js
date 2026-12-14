@@ -1,6 +1,8 @@
 import { serialize, deserialize } from '../io/design.js';
+import { hideHelpers } from '../io/export.js';
 
-// Deshacer y rehacer: guarda una instantánea del diseño tras cada cambio.
+// Deshacer y rehacer: guarda una instantánea del diseño tras cada cambio,
+// con una miniatura (la usa la tira del historial, ui/HistoryStrip.js).
 
 const MAX = 80;
 
@@ -19,8 +21,34 @@ export class History {
 
   reset() {
     this.stack = [JSON.stringify(serialize(this.app))];
+    this.thumbs = [null];
     this.index = 0;
+    this.scheduleThumb();
     this.emit();
+  }
+
+  /**
+   * Miniatura del estado actual, un momento después del cambio (cuando el
+   * coche ya se ha redibujado). Copia el lienzo en pequeño: no vuelve a
+   * dibujar la escena a otro tamaño, así que no se nota.
+   */
+  scheduleThumb() {
+    clearTimeout(this.thumbTimer);
+    const i = this.index;
+    this.thumbTimer = setTimeout(() => {
+      if (this.index !== i || this.app.drive?.active) return;
+      const vp = this.app.viewport;
+      const restore = hideHelpers(this.app);
+      vp.render();
+      const src = vp.canvas;
+      const c = document.createElement('canvas');
+      c.width = 120; c.height = 80;
+      const s = Math.max(c.width / src.width, c.height / src.height);
+      c.getContext('2d').drawImage(src, (c.width - src.width * s) / 2, (c.height - src.height * s) / 2, src.width * s, src.height * s);
+      restore();
+      this.thumbs[i] = c.toDataURL('image/jpeg', 0.7);
+      this.emit();
+    }, 450);
   }
 
   commit() {
@@ -28,9 +56,15 @@ export class History {
     const snap = JSON.stringify(serialize(this.app));
     if (snap === this.stack[this.index]) return;
     this.stack.length = this.index + 1;
+    this.thumbs.length = this.index + 1;
     this.stack.push(snap);
-    if (this.stack.length > MAX) this.stack.shift();
+    this.thumbs.push(null);
+    if (this.stack.length > MAX) {
+      this.stack.shift();
+      this.thumbs.shift();
+    }
     this.index = this.stack.length - 1;
+    this.scheduleThumb();
     this.emit();
   }
 
@@ -49,7 +83,7 @@ export class History {
   redo() { this.go(this.index + 1); }
 
   state() {
-    return { canUndo: this.index > 0, canRedo: this.index < this.stack.length - 1 };
+    return { canUndo: this.index > 0, canRedo: this.index < this.stack.length - 1, index: this.index, thumbs: this.thumbs };
   }
 
   emit() {

@@ -12,11 +12,13 @@
 //                 techo y pie de la luneta
 //     forma:      { bajo, hombro, alto, borde }       proporciones de la sección
 //     ventanas:   número de ventanas laterales
+//     cabinaOpciones: { luneta, lunas, laterales }   ver cabinWindows()
+//     cabinaMaterial: material de la cabina (por defecto 'techo')
 //     luces:      { faro, rejilla, piloto, matricula }  cambia u/v de cada luz
 //     aletas, paragolpes: { material }               y otras opciones (abajo)
 //     extra:      (medidas) → [bloques]              bloques propios (caja del pickup…)
 //     piezasSerie: { ranura: pieza }                 piezas puestas de fábrica
-//     camara:     { alto }                           a qué altura mira la cámara
+//     camara:     { alto, distancia }                a qué altura mira y desde dónde
 //   }
 //
 // Puntos editables: cada bloque puede limitar qué vértices se arrastran con
@@ -41,16 +43,24 @@ function bodySection(suelo, alto, ancho, f) {
   ];
 }
 
-/** Ventanas de una cabina de 4 anillos con sección [centro, base, techo]. */
-export function cabinWindows(divisiones = 2, { luneta = true } = {}) {
+/**
+ * Ventanas de una cabina de 4 anillos con sección [centro, base, techo].
+ * Opciones (base.cabinaOpciones):
+ *   luneta: false            sin cristal trasero
+ *   lunas: 'parabrisas'      solo parabrisas (descapotable)
+ *          'ninguna'         sin cristales (kart)
+ *   laterales: 0..1          las ventanas laterales solo ocupan ese tramo
+ *                            del principio (furgoneta de carga)
+ */
+export function cabinWindows(divisiones = 2, { luneta = true, lunas = 'todas', laterales = 1 } = {}) {
   const g = 0.006;
-  const w = [
-    { cara: [0, 2], u: [0.07, 0.93], v: [0.14, 0.9], material: 'cristal', sale: g }, // parabrisas
-    { cara: [0, 1], u: [0.16, 0.86], v: [0.34, 0.92], material: 'cristal', sale: g, espejo: true },
-    { cara: [2, 1], u: [0.16, 0.86], v: [0.08, 0.66], material: 'cristal', sale: g, espejo: true },
-  ];
+  if (lunas === 'ninguna') return [];
+  const w = [{ cara: [0, 2], u: [0.07, 0.93], v: [0.14, 0.9], material: 'cristal', sale: g }]; // parabrisas
+  if (lunas === 'parabrisas') return w;
+  w.push({ cara: [0, 1], u: [0.16, 0.86], v: [0.34, 0.92], material: 'cristal', sale: g, espejo: true });
+  if (laterales >= 1) w.push({ cara: [2, 1], u: [0.16, 0.86], v: [0.08, 0.66], material: 'cristal', sale: g, espejo: true });
   if (luneta) w.push({ cara: [2, 2], u: [0.1, 0.9], v: [0.14, 0.86], material: 'cristal', sale: g });
-  const paso = 1 / divisiones;
+  const paso = laterales / divisiones;
   for (let d = 0; d < divisiones; d++) {
     w.push({ cara: [1, 1], u: [0.14, 0.9], v: [d * paso + 0.035, (d + 1) * paso - 0.035], material: 'cristal', sale: g, espejo: true });
   }
@@ -188,7 +198,7 @@ export function buildBlocks(base) {
   });
 
   blocks.push({
-    id: 'cabina', material: 'techo', limite: 0.45,
+    id: 'cabina', material: base.cabinaMaterial ?? 'techo', limite: 0.45,
     anillos: base.cabina.map(([z, b, alto, wb, wt]) => ({ z, puntos: [[0, b], [wb, b], [wt, alto]] })),
     detalles: cabinWindows(base.ventanas ?? 2, base.cabinaOpciones),
   });

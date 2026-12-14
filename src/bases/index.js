@@ -32,6 +32,29 @@ function cajaPickup(desde) {
   };
 }
 
+/** Caja cerrada del camión: un bloque sobre el chasis, detrás de la cabina. */
+function cajaCamion(desde, alto) {
+  return (m) => {
+    const y = m.cintura, W = m.ancho * 1.04, hasta = m.detras - 0.04;
+    return [{
+      id: 'furgon', material: 'techo', limite: 0.35, editables: { anillos: [0, 1], puntos: [2, 3] },
+      anillos: [desde, hasta].map((z) => ({ z, puntos: [[0, y], [W, y], [W, alto - 0.04], [W - 0.04, alto], [0, alto]] })),
+      detalles: [
+        { tapa: 'detras', esquinas: [1, 3], u: [0.04, 0.48], v: [0.04, 0.96], material: 'plastico', sale: 0.006, espejo: true }, // puertas
+        { tapa: 'detras', esquinas: [1, 3], u: [0.4, 0.46], v: [0.4, 0.6], material: 'metal', sale: 0.02, espejo: true }, // manillas
+      ],
+    }];
+  };
+}
+
+/** Asientos del descapotable y del kart (en pareja, uno a cada lado). */
+function asientos(z, ySuelo, alto, x0 = 0.12, x1 = 0.5) {
+  return () => [{
+    id: 'asientos', material: 'plastico', modo: 'par', limite: 0.15, editables: false,
+    anillos: [z, z - 0.14].map((zz) => ({ z: zz, puntos: [[x0, ySuelo], [x1, ySuelo], [x1 - 0.02, alto], [x0 + 0.02, alto]] })),
+  }];
+}
+
 const RAW = {
   compacto: {
     nombre: 'Compacto',
@@ -120,6 +143,60 @@ const RAW = {
     llantas: 'todoterreno',
     neumaticos: 'tacos',
     camara: { alto: 0.95 },
+  },
+  furgoneta: {
+    nombre: 'Furgoneta',
+    color: '#f4f4f0',
+    ruedas: { radio: 0.38, ancho: 0.32, x: 0.84, z: [1.65, -1.6] },
+    carroceria: [[2.45, 0.62, 1.02, 0.82], [2.2, 0.6, 1.1, 0.94], [1.0, 0.6, 1.16, 0.96], [-2.2, 0.6, 1.18, 0.96], [-2.48, 0.62, 1.16, 0.9]],
+    cabina: [[1.6, 1.12, 1.16, 0.86, 0.8], [0.85, 1.14, 2.1, 0.9, 0.84], [-2.36, 1.16, 2.1, 0.9, 0.84], [-2.46, 1.16, 1.2, 0.9, 0.86]],
+    ventanas: 1,
+    cabinaOpciones: { laterales: 0.2 },
+    camara: { alto: 0.95, distancia: 9 },
+  },
+  kart: {
+    nombre: 'Kart',
+    color: '#d21f26',
+    ruedas: { radio: 0.22, ancho: 0.24, x: 0.62, z: [0.7, -0.72] },
+    carroceria: [[1.08, 0.16, 0.32, 0.4], [0.9, 0.14, 0.36, 0.52], [0.1, 0.14, 0.4, 0.56], [-0.85, 0.14, 0.42, 0.58], [-1.06, 0.16, 0.4, 0.48]],
+    cabina: [[-0.12, 0.4, 0.42, 0.3, 0.28], [-0.3, 0.4, 0.66, 0.3, 0.26], [-0.42, 0.4, 0.7, 0.3, 0.26], [-0.5, 0.4, 0.44, 0.3, 0.28]],
+    ventanas: 0,
+    cabinaOpciones: { lunas: 'ninguna' },
+    cabinaMaterial: 'plastico',
+    piezasSerie: { retrovisores: null }, // un kart no lleva retrovisores
+    aletas: { material: 'plastico', alto: 0.52 },
+    paragolpes: { alto: [-0.08, 0.06] },
+    camara: { alto: 0.35, distancia: 5 },
+  },
+  autobus: {
+    nombre: 'Autobús escolar',
+    color: '#f2b705',
+    ruedas: { radio: 0.5, ancho: 0.38, x: 1.0, z: [2.55, -2.3] },
+    carroceria: [[3.8, 0.78, 1.42, 0.9], [3.55, 0.76, 1.5, 1.0], [2.4, 0.76, 1.56, 1.04], [1.75, 0.76, 1.6, 1.12], [-3.7, 0.76, 1.62, 1.12], [-3.82, 0.78, 1.6, 1.08]],
+    cabina: [[1.75, 1.6, 1.64, 1.08, 1.02], [1.5, 1.6, 2.85, 1.1, 1.06], [-3.65, 1.62, 2.85, 1.1, 1.06], [-3.8, 1.62, 1.66, 1.1, 1.06]],
+    ventanas: 7,
+    camara: { alto: 1.3, distancia: 14 },
+  },
+  camion: {
+    nombre: 'Camión',
+    color: '#2f6fe4',
+    ruedas: { radio: 0.42, ancho: 0.34, x: 0.9, z: [1.9, -1.7] },
+    carroceria: [[2.8, 0.7, 1.2, 0.86], [2.6, 0.68, 1.28, 0.96], [1.4, 0.68, 1.3, 0.97], [-2.6, 0.68, 1.3, 0.97], [-2.8, 0.7, 1.28, 0.92]],
+    cabina: [[2.62, 1.28, 1.32, 0.9, 0.84], [2.45, 1.3, 2.25, 0.92, 0.86], [1.45, 1.3, 2.25, 0.92, 0.86], [1.35, 1.3, 1.4, 0.92, 0.88]],
+    ventanas: 1,
+    cabinaOpciones: { luneta: false, laterales: 0.75 },
+    extra: cajaCamion(1.25, 2.6),
+    camara: { alto: 1.2, distancia: 11 },
+  },
+  descapotable: {
+    nombre: 'Descapotable',
+    color: '#d21f26',
+    ruedas: { radio: 0.35, ancho: 0.32, x: 0.82, z: [1.3, -1.32] },
+    carroceria: [[2.1, 0.54, 0.86, 0.8], [1.85, 0.52, 0.92, 0.92], [0.5, 0.54, 0.98, 0.94], [-1.6, 0.56, 1.02, 0.95], [-2.05, 0.58, 0.98, 0.84]],
+    cabina: [[0.95, 0.96, 1.0, 0.8, 0.74], [0.55, 0.96, 1.3, 0.78, 0.7], [0.45, 0.96, 1.02, 0.78, 0.74], [-1.72, 0.98, 1.03, 0.84, 0.8]],
+    ventanas: 1,
+    cabinaOpciones: { lunas: 'parabrisas' },
+    extra: asientos(-0.25, 0.98, 1.38),
   },
 };
 

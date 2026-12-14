@@ -5,11 +5,13 @@ import { LLANTAS, NEUMATICOS } from '../car/wheels.js';
 import { ACABADOS, LUNAS } from '../car/materials.js';
 import { PALETTE } from '../car/paints.js';
 import { PEGATINAS } from '../car/stickers.js';
+import { PLANTILLAS } from '../car/templates.js';
 import { ENVIRONMENTS } from '../core/environments.js';
 import { VIEWS } from '../core/Viewport.js';
 import { device } from '../core/device.js';
 import { serialize } from '../io/design.js';
 import { exportGLB, exportSTL, photo, PHOTO } from '../io/export.js';
+import { collectorCard } from '../io/card.js';
 import { library } from '../io/library.js';
 import { shareLink, copyToClipboard } from '../io/share.js';
 import { download, pickTextFile, slug } from '../io/files.js';
@@ -96,7 +98,15 @@ export class Panel {
       app.setBase(id);
       this.refresh(true);
     });
-    f.add({ azar: () => { app.randomize(); toast(`🎲 ${app.design.nombre}`); } }, 'azar').name('🎲 Coche al azar');
+    f.add({ azar: () => { app.randomize(); toast(`🎲 ${app.design.nombre}`); } }, 'azar').name('🎲 Diseño al azar (misma base)');
+    const tpl = { plantilla: '' };
+    f.add(tpl, 'plantilla', { 'Elige un estilo…': '', ...options(PLANTILLAS) }).name('Plantilla de estilo').onChange((k) => {
+      if (!k) return;
+      app.applyTemplate(k);
+      toast(`Estilo ${PLANTILLAS[k].nombre} aplicado`);
+      tpl.plantilla = '';
+      this.refresh();
+    });
     f.add({ drive: () => app.drive.enter() }, 'drive').name('🏁 Conducir');
   }
 
@@ -278,6 +288,8 @@ export class Panel {
     const { app } = this;
     const f = this.gui.addFolder('Forma');
     f.add(this.proxy, 'verPuntos').name('Ver puntos (P)').onChange((on) => app.handles.setVisible(on));
+    f.add(this.proxy, 'simetria').name('Simetría').onChange(() => app.handles.rebuild());
+    f.add({ sym: () => { app.car.symmetrize(); app.handles.sync(); app.changed(); toast('Los dos lados vuelven a ser iguales'); } }, 'sym').name('Igualar los dos lados');
     f.add(this.proxy, 'suavizado').name('Suavizado').onChange(() => this.look());
     f.add({ reset: () => app.resetShape() }, 'reset').name('Restablecer forma');
     f.close();
@@ -307,6 +319,7 @@ export class Panel {
     f.add(PHOTO, 'marco').name('Marco con el nombre');
     f.add(PHOTO, 'escala', { Normal: 1, Grande: 2, 'Muy grande': 4 }).name('Tamaño');
     f.add({ go: () => photo(this.app).then(() => toast('Foto guardada')) }, 'go').name('📷 Hacer foto');
+    f.add({ card: () => collectorCard(this.app).then((r) => toast(`🃏 Tarjeta ${r.rareza.toLowerCase()} guardada`)) }, 'card').name('🃏 Tarjeta de coleccionista');
     f.close();
   }
 

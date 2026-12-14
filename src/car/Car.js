@@ -250,6 +250,12 @@ export class ModularCar {
         list.push(d.x, d.y, d.z);
       }));
       if (list.some((v) => v)) out[b.id] = list;
+      // Lado izquierdo distinto (asimetría): «id|izq» con sus desvíos.
+      if (b.isAsym) {
+        const izq = [];
+        b.offL.forEach((r) => r.forEach((o) => { const d = o.clone().multiplyScalar(1000).round(); izq.push(d.x, d.y, d.z); }));
+        out[`${b.id}|izq`] = izq;
+      }
     }
     return out;
   }
@@ -263,12 +269,25 @@ export class ModularCar {
         if (list && n + 2 < list.length) p.add(new V3(list[n], list[n + 1], list[n + 2]).multiplyScalar(0.001));
         n += 3;
       }));
+      const izq = data[`${b.id}|izq`];
+      let m = 0;
+      b.offL.forEach((r) => r.forEach((o) => {
+        if (izq && m + 2 < izq.length) o.set(izq[m], izq[m + 1], izq[m + 2]).multiplyScalar(0.001);
+        else o.set(0, 0, 0);
+        m += 3;
+      }));
     }
     this.update();
   }
 
   reset() {
     this.setShape({});
+  }
+
+  /** Vuelve a hacer el lado izquierdo espejo del derecho. */
+  symmetrize() {
+    for (const b of this.blocks) b.offL.forEach((r) => r.forEach((o) => o.set(0, 0, 0)));
+    this.update();
   }
 
   /** Largo y ancho totales (para la sombra de contacto). */

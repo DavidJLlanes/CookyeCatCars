@@ -43,7 +43,7 @@ export class Viewport {
     orbit.enableDamping = true;
     orbit.maxPolarAngle = Math.PI * 0.49;
     orbit.minDistance = 2.5;
-    orbit.maxDistance = 15;
+    orbit.maxDistance = 22;
     if (device.compact) camera.position.multiplyScalar(1.35); // más lejos: el coche cabe en vertical
 
     const sun = new THREE.DirectionalLight('#ffffff', 2.2);

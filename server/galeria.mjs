@@ -3,6 +3,8 @@
 // (solo Node 18 o superior). Guarda los coches publicados en archivos JSON.
 //
 //   GET    /api/galeria?orden=recientes|votos&pagina=0   lista (24 por página)
+//          &q=texto &base=suv &perfil=abc123              buscar y filtrar
+//   POST   /api/visita                                   cuenta una visita (sin datos personales)
 //   GET    /api/galeria/:id                              diseño completo
 //   GET    /api/galeria/:id/foto                         miniatura (JPEG)
 //   POST   /api/galeria                                  publicar { nombre, autor, diseno, foto }
@@ -13,7 +15,7 @@
 //                                                        (vista previa en redes) que
 //                                                        abre el coche en la app
 // Moderación (cabecera X-Clave):
-//   GET    /api/admin                                    todos, con denuncias
+//   GET    /api/admin                                    todos, con denuncias y estadísticas
 //   POST   /api/galeria/:id/restaurar                    vuelve a mostrarlo
 //   DELETE /api/galeria/:id                              borrar
 //
@@ -73,7 +75,35 @@ function guardar(nombre, datos) {
 let indice = leer('indice.json', []); // [{ id, nombre, autor, base, fecha, votos }]
 let votos = leer('votos.json', {}); // { id: { persona: fecha } }
 let denuncias = leer('denuncias.json', {}); // { id: { persona: fecha } }
+let estadisticas = leer('estadisticas.json', {}); // { 'AAAA-MM-DD': { visitas, publicados, votos } }
 const visibles = () => indice.filter((c) => !c.oculto);
+
+/** Suma 1 al contador del día (se guarda como mucho cada 10 s). */
+let guardarStats = null;
+function contar(campo) {
+  const dia = new Date().toISOString().slice(0, 10);
+  estadisticas[dia] ??= { visitas: 0, publicados: 0, votos: 0 };
+  estadisticas[dia][campo] += 1;
+  guardarStats ??= setTimeout(() => { guardarStats = null; guardar('estadisticas.json', estadisticas); }, 10000);
+}
+
+/** Resumen por semanas (lunes a domingo), las 8 últimas. */
+function resumenSemanas() {
+  const semanas = new Map();
+  for (const [dia, v] of Object.entries(estadisticas)) {
+    const d = new Date(`${dia}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    const k = d.toISOString().slice(0, 10);
+    const s = semanas.get(k) ?? { semana: k, visitas: 0, publicados: 0, votos: 0 };
+    s.visitas += v.visitas; s.publicados += v.publicados; s.votos += v.votos;
+    semanas.set(k, s);
+  }
+  return [...semanas.values()].sort((a, b) => b.semana.localeCompare(a.semana)).slice(0, 8);
+}
+
+/** Perfil público de un autor: resumen de su código secreto (no se puede suplantar sin el código). */
+const perfilDe = (autorId) => crypto.createHash('sha256').update(`perfil:${autorId}`).digest('hex').slice(0, 12);
+const normal = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const publico = ({ denuncias: _d, oculto: _o, ...c }) => c;
 
 // ---- Utilidades HTTP ----
@@ -188,6 +218,11 @@ async function atender(req, res) {
     return responder(res, 200, mejor ? { ...publico(mejor), votosSemana: max } : null);
   }
 
+  if (req.method === 'POST' && partes[1] === 'visita') {
+    if (permitido('visita', persona(req), 30)) contar('visitas');
+    return responder(res, 200, { ok: true });
+  }
+
   if (req.method === 'GET' && partes[1] === 'coche' && valido(partes[2] ?? '')) {
     const c = indice.find((x) => x.id === partes[2] && !x.oculto);
     return responder(res, c ? 200 : 404, Buffer.from(paginaCompartir(req, c, partes[2])), 'text/html; charset=utf-8');
@@ -195,7 +230,8 @@ async function atender(req, res) {
 
   if (partes[1] === 'admin') {
     if (!esAdmin(req)) return error(res, 403, 'Clave incorrecta');
-    return responder(res, 200, { coches: [...indice].sort((a, b) => (b.denuncias ?? 0) - (a.denuncias ?? 0) || b.fecha - a.fecha) });
+    const totales = { coches: indice.length, ocultos: indice.filter((c) => c.oculto).length, votos: indice.reduce((a, c) => a + c.votos, 0) };
+    return responder(res, 200, { coches: [...indice].sort((a, b) => (b.denuncias ?? 0) - (a.denuncias ?? 0) || b.fecha - a.fecha), totales, semanas: resumenSemanas() });
   }
 
   if (partes[1] !== 'galeria') return error(res, 404, 'No existe');
@@ -204,7 +240,14 @@ async function atender(req, res) {
   if (req.method === 'GET' && !id) {
     const orden = url.searchParams.get('orden') === 'votos' ? 'votos' : 'recientes';
     const pagina = Math.max(0, Number(url.searchParams.get('pagina')) || 0);
-    const lista = visibles().sort(orden === 'votos' ? (a, b) => b.votos - a.votos || b.fecha - a.fecha : (a, b) => b.fecha - a.fecha);
+    const q = normal(url.searchParams.get('q')).trim();
+    const base = url.searchParams.get('base');
+    const perfil = url.searchParams.get('perfil');
+    const lista = visibles()
+      .filter((c) => !q || normal(c.nombre).includes(q) || normal(c.autor).includes(q))
+      .filter((c) => !base || c.base === base)
+      .filter((c) => !perfil || c.perfil === perfil)
+      .sort(orden === 'votos' ? (a, b) => b.votos - a.votos || b.fecha - a.fecha : (a, b) => b.fecha - a.fecha);
     const n = LIMITES.porPagina;
     return responder(res, 200, { coches: lista.slice(pagina * n, pagina * n + n).map(publico), total: lista.length, pagina });
   }
@@ -226,12 +269,15 @@ async function atender(req, res) {
       fecha: Date.now(),
       votos: 0,
     };
+    const autorId = String(b.autorId ?? '');
+    if (/^[A-Za-z0-9_-]{8,64}$/.test(autorId)) coche.perfil = perfilDe(autorId);
     // Remezcla: de qué coche de la galería sale (si sigue existiendo).
     const madre = indice.find((c) => c.id === String(b.origen ?? ''));
     if (madre) coche.origen = { id: madre.id, nombre: madre.nombre, autor: madre.autor };
     guardar(`coches/${coche.id}.json`, { ...coche, diseno, foto, persona: quien });
     indice.push(coche);
     guardar('indice.json', indice);
+    contar('publicados');
     return responder(res, 201, publico(coche));
   }
 
@@ -283,6 +329,7 @@ async function atender(req, res) {
     if (votos[id][quien]) return responder(res, 200, { votos: meta.votos, yaVotado: true });
     votos[id][quien] = Date.now();
     meta.votos = Object.keys(votos[id]).length;
+    contar('votos');
     guardar('votos.json', votos);
     guardar('indice.json', indice);
     return responder(res, 200, { votos: meta.votos });
@@ -301,6 +348,11 @@ async function atender(req, res) {
   }
 
   return error(res, 405, 'Método no permitido');
+}
+
+// Al parar el servicio, guarda los contadores pendientes.
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, () => { guardar('estadisticas.json', estadisticas); process.exit(0); });
 }
 
 http.createServer((req, res) => {

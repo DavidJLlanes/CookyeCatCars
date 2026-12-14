@@ -83,14 +83,18 @@ export class Handles {
     car.body.add(this.group); // sube y baja con la suspensión
     for (const b of car.blocks) {
       if (b.hidden) continue;
+      // Sin simetría, los bloques simétricos también enseñan los puntos del lado izquierdo.
+      const both = !this.app.design.simetria && b.asimetrico;
       b.verts.forEach((ring, i) => ring.forEach((p, k) => {
         if (!b.editable(i, k)) return;
-        const h = new THREE.Mesh(GEO, MAT);
-        h.layers.set(LAYER);
-        h.renderOrder = 10;
-        h.userData = { b, i, k };
-        h.position.copy(p);
-        this.group.add(h);
+        for (const lado of both && !b.isCenter(k) ? [1, -1] : [1]) {
+          const h = new THREE.Mesh(GEO, MAT);
+          h.layers.set(LAYER);
+          h.renderOrder = 10;
+          h.userData = { b, i, k, lado };
+          h.position.copy(lado > 0 ? p : b.leftPoint(i, k));
+          this.group.add(h);
+        }
       }));
     }
     this.setVisible(this.app.design.verPuntos);
@@ -99,8 +103,8 @@ export class Handles {
   /** Coloca los puntos donde están sus vértices (tras deshacer, cargar…). */
   sync() {
     for (const h of this.group.children) {
-      const { b, i, k } = h.userData;
-      h.position.copy(b.verts[i][k]);
+      const { b, i, k, lado } = h.userData;
+      h.position.copy(lado < 0 ? b.leftPoint(i, k) : b.verts[i][k]);
     }
   }
 
@@ -111,15 +115,30 @@ export class Handles {
 
   onDrag() {
     const h = this.tc.object;
-    const { b, i, k } = h.userData;
+    const { b, i, k, lado = 1 } = h.userData;
     const rest = b.rest[i][k];
     const L = b.limite;
     const p = h.position;
     const clamp = THREE.MathUtils.clamp;
-    p.x = b.isCenter(k) ? 0 : clamp(p.x, Math.max(0.02, rest.x - L), rest.x + L);
+    // Mismos límites en los dos lados (el izquierdo, en espejo).
+    const x = lado * p.x;
+    p.x = lado * (b.isCenter(k) ? 0 : clamp(x, Math.max(0.02, rest.x - L), rest.x + L));
     p.y = clamp(p.y, Math.max(0.05, rest.y - L), rest.y + L);
     p.z = clamp(p.z, rest.z - L, rest.z + L);
-    b.verts[i][k].copy(p);
+    const asym = !this.app.design.simetria && b.asimetrico && !b.isCenter(k);
+    if (lado < 0) {
+      // Lado izquierdo: solo cambia su desvío respecto al espejo del derecho.
+      const m = b.verts[i][k].clone();
+      m.x = -m.x;
+      b.offL[i][k].copy(p).sub(m);
+    } else if (asym) {
+      // Lado derecho sin simetría: el izquierdo se queda donde estaba.
+      const left = b.leftPoint(i, k);
+      b.verts[i][k].copy(p);
+      const m = p.clone();
+      m.x = -m.x;
+      b.offL[i][k].copy(left).sub(m);
+    } else b.verts[i][k].copy(p);
     this.app.car.update();
   }
 }

@@ -165,3 +165,35 @@ body.comparing .toolbar button[aria-label^="Comparar"] { background: #ff7a00; }
 .gallery.admin .gallery-publish, .gallery.admin nav { display: none; }
 .gallery-key { display: flex; gap: 8px; grid-column: 1 / -1; }
 .gallery-key input { flex: 1; padding: 7px 10px; border: 1px solid #3a3f47; border-radius: 8px; background: #121418; color: #fff; font: inherit; }
+
+/* ---- Tira del historial ---- */
+.history-strip {
+  position: fixed; left: 12px; top: 64px; bottom: 90px; z-index: 12; width: 136px; display: none;
+  flex-direction: column; gap: 6px; padding: 6px; overflow-y: auto; border-radius: 12px; background: rgba(20, 22, 26, 0.85);
+}
+.history-strip.visible { display: flex; }
+.history-strip button {
+  position: relative; flex: 0 0 auto; padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden;
+  background: #2b2f36; cursor: pointer; height: 84px;
+}
+.history-strip button.on { border-color: #ff7a00; }
+.history-strip img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.history-strip span { color: #9aa1ab; }
+.history-strip small {
+  position: absolute; left: 4px; bottom: 3px; padding: 0 5px; border-radius: 4px; background: rgba(0, 0, 0, 0.55); color: #fff; font: 11px system-ui, sans-serif;
+}
+.is-compact .history-strip { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; height: 76px; flex-direction: row; overflow-x: auto; overflow-y: hidden; }
+.is-compact .history-strip button { width: 96px; height: 62px; }
+body.driving .history-strip { display: none !important; }
+.gallery-card nav { flex-wrap: wrap; align-items: center; }
+.gallery-q, .gallery-base {
+  flex: 1 1 160px; min-width: 0; padding: 7px 10px; border: 1px solid #3a3f47; border-radius: 8px; background: #121418; color: #fff; font: inherit;
+}
+.gallery-filter { margin: -2px 0 10px; color: #c9ccd1; }
+.gallery-filter button { margin-left: 8px; padding: 4px 10px; }
+.gallery article button.author { padding: 0; font-size: 12px; color: #ffb366; text-decoration: underline; }
+.gallery.admin .gallery-filter { display: none; }
+.gallery-totals { color: #c9ccd1; margin: 0 0 8px; }
+.gallery-stats { border-collapse: collapse; margin-bottom: 8px; font-size: 13px; }
+.gallery-stats th, .gallery-stats td { padding: 4px 10px; border-bottom: 1px solid #2c3036; text-align: right; }
+.gallery-stats th:first-child, .gallery-stats td:first-child { text-align: left; }

@@ -4,7 +4,8 @@ import { LLANTAS, NEUMATICOS } from './wheels.js';
 import { ACABADOS, LUNAS } from './materials.js';
 import { PALETTE } from './paints.js';
 
-// Coche al azar. randomDesign() da los ajustes (base, colores, ruedas…);
+// Diseño al azar sobre la base elegida. randomDesign(base) da los ajustes
+// (colores, ruedas…);
 // randomParts(coche) elige piezas que encajen en esa base sin chocar.
 // Las probabilidades están aquí arriba para afinarlas sin tocar nada más.
 
@@ -18,8 +19,8 @@ const PROB = {
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const colors = () => Object.values(PALETTE).filter(Boolean);
 
-export function randomDesign() {
-  const base = pick(Object.keys(BASES));
+/** Ajustes al azar para la base indicada (la base no cambia). */
+export function randomDesign(base) {
   const b = BASES[base];
   const color = pick(colors());
   const serie = Math.random() < PROB.llantasDeSerie;

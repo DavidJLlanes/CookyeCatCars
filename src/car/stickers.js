@@ -10,7 +10,7 @@ import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 //   { tipo, texto, color, p: [x, y, z], n: [nx, ny, nz], tam, giro, espejo }
 //
 // Para un tipo nuevo: una entrada en PEGATINAS con su dibujo en un canvas.
-// `aspecto` es ancho / alto.
+// `aspecto` es ancho / alto (un número o una función de la pegatina).
 
 const TAU = Math.PI * 2;
 
@@ -31,7 +31,9 @@ function paw(g, color) {
 
 export const PEGATINAS = {
   texto: {
-    nombre: 'Texto', aspecto: 4,
+    nombre: 'Texto',
+    // El ancho de la pegatina se ajusta al largo del texto.
+    aspecto: (s) => Math.min(6, Math.max(1.2, String(s.texto || 'CookyeCat').slice(0, 24).length * 0.62 + 0.3)),
     dibujar: (g, s, w, h) => {
       const t = (s.texto || 'CookyeCat').slice(0, 24);
       let size = h * 0.8;
@@ -126,12 +128,18 @@ export const STICKER_DEFAULT = { tipo: 'huella', texto: 'CookyeCat', color: '#15
 
 // Un material por aspecto distinto (tipo, texto y color); se reutilizan.
 const cache = new Map();
+const aspectOf = (s) => {
+  const a = (PEGATINAS[s.tipo] ?? PEGATINAS.huella).aspecto;
+  return typeof a === 'function' ? a({ ...STICKER_DEFAULT, ...s }) : a;
+};
+
 function material(s) {
   const def = PEGATINAS[s.tipo] ?? PEGATINAS.huella;
+  const asp = aspectOf(s);
   const key = `${s.tipo}|${s.texto}|${s.color}`;
   if (!cache.has(key)) {
     const c = document.createElement('canvas');
-    c.width = 256 * Math.max(1, def.aspecto);
+    c.width = Math.round(256 * Math.max(1, asp));
     c.height = 256;
     def.dibujar(c.getContext('2d'), { ...STICKER_DEFAULT, ...s }, c.width, c.height);
     const map = new THREE.CanvasTexture(c);
@@ -163,7 +171,7 @@ function project(car, s, p, n, targets) {
   dummy.position.copy(hit.point);
   dummy.lookAt(hit.point.clone().add(nrm));
   dummy.rotateZ(s.giro ?? 0);
-  const asp = (PEGATINAS[s.tipo] ?? PEGATINAS.huella).aspecto;
+  const asp = aspectOf(s);
   const tam = s.tam ?? 0.35;
   const geo = new DecalGeometry(hit.object, hit.point, dummy.rotation, new V3(tam, tam / asp, Math.max(0.12, tam * 0.6)));
   if (!geo.attributes.position.count) return null;
@@ -206,4 +214,31 @@ export function surfaceHit(car, raycaster) {
   if (n.dot(raycaster.ray.direction.clone().transformDirection(inv)) > 0) n.negate();
   const r = (v) => Math.round(v * 1000) / 1000;
   return { p: p.toArray().map(r), n: n.toArray().map(r) };
+}
+
+/**
+ * Punto y normal de un sitio con nombre (para las plantillas, que no se
+ * colocan tocando): 'puerta' (lateral derecho, a media cabina), 'capo' y
+ * 'techo'. Devuelve { p, n } en coordenadas del coche o null.
+ */
+export function stickerAt(car, lugar) {
+  const r = (v) => Math.round(v * 1000) / 1000;
+  car.group.updateMatrixWorld(true);
+  const cab = car.byId.cabina.verts, body = car.byId.carroceria.verts;
+  let from, dir;
+  if (lugar === 'puerta') {
+    const z = (cab[0][1].z + cab[cab.length - 1][1].z) / 2;
+    const ring = body.reduce((a, b) => (Math.abs(b[2].z - z) < Math.abs(a[2].z - z) ? b : a));
+    const y = (ring[1].y + ring[2].y) / 2 + 0.02;
+    from = new V3(2.5, y, z); dir = new V3(-1, 0, 0);
+  } else if (lugar === 'capo') {
+    const z = (body[0][4].z + cab[0][1].z) / 2;
+    from = new V3(0, 5, z); dir = new V3(0, -1, 0);
+  } else {
+    const z = (cab[1][2].z + cab[2][2].z) / 2;
+    from = new V3(0, 5, z); dir = new V3(0, -1, 0);
+  }
+  const rc = new THREE.Raycaster(from.applyMatrix4(car.body.matrixWorld), dir.transformDirection(car.body.matrixWorld));
+  const hit = surfaceHit(car, rc);
+  return hit ? { p: hit.p.map(r), n: hit.n.map(r) } : null;
 }
