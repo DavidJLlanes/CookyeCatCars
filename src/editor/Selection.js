@@ -21,6 +21,7 @@ export class Selection {
     this.providers = [];
     this.current = null; // { provider, object }
     this.mode = 'translate';
+    this.enabled = true; // el pincel de escultura la desactiva mientras se usa
 
     const tc = new TransformControls(viewport.camera, viewport.canvas);
     tc.setSize(0.8);
@@ -43,7 +44,7 @@ export class Selection {
       this.pick(e);
     });
     window.addEventListener('keydown', (e) => {
-      if (e.target instanceof HTMLInputElement) return;
+      if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') this.select(null);
       if (e.key === 'w' || e.key === 'W') this.setMode('translate');
       if (e.key === 'e' || e.key === 'E') this.setMode('rotate');
@@ -60,6 +61,7 @@ export class Selection {
   }
 
   pick(e) {
+    if (!this.enabled) return;
     this.raycaster.setFromCamera(this.viewport.pointerNDC(e), this.viewport.camera);
     for (const p of this.providers) {
       const objs = p.objects().filter((o) => o.visible);

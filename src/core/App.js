@@ -11,6 +11,8 @@ import { InfoBox } from '../ui/InfoBox.js';
 import { enableAutosave, loadLocal, deserialize } from '../io/designStore.js';
 import { readSharedDesign } from '../io/share.js';
 import { FinalRender } from '../render/FinalRender.js';
+import { History } from '../editor/History.js';
+import { SculptBrush } from '../editor/SculptBrush.js';
 
 // Aplicación: crea los módulos y los conecta.
 //
@@ -54,6 +56,7 @@ export class App {
     this.selection = new Selection(this.viewport, this.events);
     this.controlPoints = new ControlPoints(this);
     this.parts = new PartsManager(this);
+    this.brush = new SculptBrush(this);
     this.finalRender = new FinalRender(this);
     this.car = null;
 
@@ -63,6 +66,7 @@ export class App {
     this.panel.refresh();
     this.info = new InfoBox(this, infoEl);
     enableAutosave(this);
+    this.history = new History(this);
     this.viewport.start();
 
     // Un enlace compartido (#d=…) tiene prioridad sobre el diseño autoguardado.
@@ -106,14 +110,17 @@ export class App {
     this.updateCar();
   }
 
-  /** Recalcula la carrocería tras un cambio de deformación o proporciones. */
-  updateCar() {
+  /**
+   * Recalcula la carrocería tras un cambio de deformación o proporciones.
+   * silent: no avisa de cambio de diseño (el pincel lo hace al soltar).
+   */
+  updateCar({ silent = false } = {}) {
     const d = this.design;
     this.car.deformer.radius = d.radio;
     this.car.deformer.scale.set(d.ancho, d.alto, d.largo);
     this.car.update();
     this.events.emit('car:deformed');
-    this.events.emit('design:changed');
+    if (!silent) this.events.emit('design:changed');
   }
 
   applyLook() {

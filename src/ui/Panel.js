@@ -3,6 +3,8 @@ import { BASES } from '../model/bases/index.js';
 import { RIM_STYLES } from '../model/wheels.js';
 import { PAINT_FINISHES, PALETTE, GLASS_TINTS, TRIM_OPTIONS, LIGHT_TINTS } from '../model/paints.js';
 import { ENVIRONMENTS } from '../core/environments.js';
+import { VIEWS } from '../core/Viewport.js';
+import { TOOLS } from '../editor/SculptBrush.js';
 import { PARTS } from '../parts/catalog.js';
 import { capture } from '../render/capture.js';
 import { serialize } from '../io/designStore.js';
@@ -23,12 +25,15 @@ export class Panel {
   constructor(app) {
     this.app = app;
     this.gui = new GUI({ title: 'CookyeCat Cars' });
+    this.buildHistory();
     this.buildCar();
     this.buildPaint();
     this.buildDetails();
     this.buildScene();
     this.buildEdit();
+    this.buildBrush();
     this.buildProportions();
+    this.buildView();
     this.buildParts();
     this.buildSelectedPart();
     this.buildDesign();
@@ -37,6 +42,55 @@ export class Panel {
 
   refresh() {
     this.gui.controllersRecursive().forEach((c) => c.updateDisplay());
+  }
+
+  buildHistory() {
+    const { app } = this;
+    const undo = this.gui.add({ undo: () => app.history.undo() }, 'undo').name('↶ Deshacer (Ctrl+Z)');
+    const redo = this.gui.add({ redo: () => app.history.redo() }, 'redo').name('↷ Rehacer (Ctrl+Y)');
+    app.events.on('history:changed', ({ canUndo, canRedo }) => {
+      undo.enable(canUndo);
+      redo.enable(canRedo);
+      this.refresh();
+    });
+    undo.disable();
+    redo.disable();
+  }
+
+  buildBrush() {
+    const { app } = this;
+    const brush = app.brush;
+    const f = this.gui.addFolder('Pincel de escultura');
+    const state = { activo: brush.active };
+    const cActive = f.add(state, 'activo').name('Activar (B)').onChange((v) => brush.setActive(v));
+    f.add(brush, 'tool', options(TOOLS)).name('Herramienta');
+    const cSize = f.add(brush, 'size', 0.05, 1.5, 0.01).name('Tamaño ([ y ])');
+    f.add(brush, 'strength', 0.05, 1, 0.05).name('Fuerza');
+    f.add({ clear: () => {
+      app.car.deformer.sculpt.fill(0);
+      app.updateCar();
+    } }, 'clear').name('Quitar escultura');
+    app.events.on('brush:changed', () => {
+      state.activo = brush.active;
+      cActive.updateDisplay();
+      cSize.updateDisplay();
+    });
+    f.close();
+  }
+
+  buildView() {
+    const { app } = this;
+    const f = this.gui.addFolder('Vista');
+    Object.entries(VIEWS).forEach(([k, v], i) => {
+      f.add({ go: () => app.viewport.setView(k) }, 'go').name(`${v.nombre} (${i + 1})`);
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
+      const keys = Object.keys(VIEWS);
+      const n = Number(e.key);
+      if (n >= 1 && n <= keys.length) app.viewport.setView(keys[n - 1]);
+    });
+    f.close();
   }
 
   buildCar() {
@@ -109,6 +163,7 @@ export class Panel {
   buildProportions() {
     const { app } = this;
     const f = this.gui.addFolder('Proporciones');
+    f.close();
     for (const [k, n] of [['largo', 'Largo'], ['ancho', 'Ancho'], ['alto', 'Alto']]) {
       f.add(app.design, k, 0.8, 1.25, 0.01).name(n).onChange(() => app.updateCar());
     }

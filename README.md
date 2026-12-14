@@ -20,6 +20,9 @@ Diseñador de coches 3D en el navegador. Partes de una base (berlina, deportivo 
 - En **Imagen y render**:
   - **Captura rápida**: PNG a doble resolución del visor.
   - **Render final**: path tracing con calidad (muestras) y resolución a elegir, con barra de progreso y descarga en PNG.
+- **Pincel de escultura** (tecla **B**): arrastra sobre la carrocería para tirar, empujar, suavizar o aplanar, con simetría. **[** y **]** cambian el tamaño.
+- **Deshacer / Rehacer**: **Ctrl+Z** y **Ctrl+Y** (o Ctrl+Mayús+Z).
+- **Vistas**: teclas **1** a **6** (3/4, frontal, lateral, trasera, 3/4 trasera y cenital).
 - **Esc** deselecciona.
 
 ## Desarrollo
@@ -49,6 +52,8 @@ src/
     Deformer.js          deformación por puntos de control
     ControlPoints.js     esferas de control
     Selection.js         selección y gizmo únicos (proveedores registrables)
+    SculptBrush.js       pincel de escultura (herramientas en TOOLS)
+    History.js           deshacer y rehacer
   parts/
     catalog.js           catálogo (formato de pieza documentado ahí)
     definitions/         piezas por categoría: aero, carrocería, techo, luces
@@ -109,3 +114,4 @@ La app usa rutas relativas, así que funciona servida desde cualquier subcarpeta
 2. ✅ Piezas añadibles: alerones, faldones, difusor, splitter, tomas de aire, ensanches, techo, luces y llantas.
 3. ✅ Ocho bases (compacto, berlina, familiar, coupé, deportivo, monovolumen, SUV y pickup), pinturas, colores, detalles y entornos.
 4. ✅ Guardar, compartir y render final: Mis diseños, enlace para compartir, JSON, GLB, STL, captura y path tracing.
+5. ✅ Edición avanzada: pincel de escultura con simetría, deshacer/rehacer y vistas de cámara.

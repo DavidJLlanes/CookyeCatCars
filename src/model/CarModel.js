@@ -24,6 +24,13 @@ export class CarModel {
     this.wire.visible = false;
     this.group.add(this.body, this.wire);
 
+    // Gemelo simétrico de cada vértice y vecinos (para el pincel).
+    const nVerts = this.deformer.rest.length / 3;
+    const ringVerts = nVerts - 2; // los dos últimos son los centros de morro y zaga
+    this.mirror = new Uint32Array(nVerts);
+    for (let i = 0; i < nVerts; i++) this.mirror[i] = i < ringVerts ? mirrorIndex(i) : i;
+    this.neighbors = buildNeighbors(geometry.index.array, nVerts);
+
     // Malla en reposo (no se dibuja): sirve para anclar piezas con rayos.
     const restGeo = new THREE.BufferGeometry();
     restGeo.setAttribute('position', new THREE.BufferAttribute(this.deformer.rest, 3));
@@ -123,4 +130,20 @@ export class CarModel {
     this.body.geometry.dispose();
     this.restMesh.geometry.dispose();
   }
+}
+
+/** Vecinos de cada vértice en formato compacto: { offsets, list }. */
+function buildNeighbors(index, n) {
+  const sets = Array.from({ length: n }, () => new Set());
+  for (let i = 0; i < index.length; i += 3) {
+    const a = index[i], b = index[i + 1], c = index[i + 2];
+    sets[a].add(b).add(c);
+    sets[b].add(a).add(c);
+    sets[c].add(a).add(b);
+  }
+  const offsets = new Uint32Array(n + 1);
+  for (let i = 0; i < n; i++) offsets[i + 1] = offsets[i] + sets[i].size;
+  const list = new Uint32Array(offsets[n]);
+  sets.forEach((s, i) => { let k = offsets[i]; for (const v of s) list[k++] = v; });
+  return { offsets, list };
 }

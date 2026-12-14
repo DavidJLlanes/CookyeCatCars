@@ -5,6 +5,16 @@ import { ENVIRONMENTS } from './environments.js';
 
 // Escena 3D: renderizador, cámara, luces, suelo y bucle de dibujo.
 
+// Vistas de cámara predefinidas (dirección desde el centro del coche).
+export const VIEWS = {
+  tresCuartos: { nombre: '3/4 delantera', dir: [1, 0.42, 1.05] },
+  frontal: { nombre: 'Frontal', dir: [0, 0.18, 1] },
+  lateral: { nombre: 'Lateral', dir: [1, 0.12, 0] },
+  trasera: { nombre: 'Trasera', dir: [0, 0.22, -1] },
+  tresCuartosTrasera: { nombre: '3/4 trasera', dir: [-1, 0.45, -1.05] },
+  cenital: { nombre: 'Cenital', dir: [0.001, 1, 0.0001] },
+};
+
 export class Viewport {
   constructor(container) {
     const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -77,6 +87,32 @@ export class Viewport {
     this.grid.position.y = 0.001;
     this.grid.visible = visible;
     this.scene.add(this.grid);
+  }
+
+  /** Lleva la cámara a una vista predefinida con una transición suave. */
+  setView(key, { distance, duration = 450 } = {}) {
+    const v = VIEWS[key];
+    if (!v) return;
+    const { camera, orbit } = this;
+    const dist = distance ?? camera.position.distanceTo(orbit.target);
+    const from = camera.position.clone();
+    const to = new THREE.Vector3(...v.dir).normalize().multiplyScalar(dist).add(orbit.target);
+    const maxPolar = orbit.maxPolarAngle;
+    orbit.maxPolarAngle = key === 'cenital' ? Math.PI : maxPolar;
+    const t0 = performance.now();
+    if (this._viewTween) this.beforeRender.delete(this._viewTween);
+    const tween = () => {
+      const u = Math.min(1, (performance.now() - t0) / duration);
+      const e = u * u * (3 - 2 * u);
+      camera.position.lerpVectors(from, to, e);
+      camera.lookAt(orbit.target);
+      if (u >= 1) {
+        this.beforeRender.delete(tween);
+        orbit.maxPolarAngle = key === 'cenital' ? Math.PI * 0.5 : maxPolar;
+      }
+    };
+    this._viewTween = tween;
+    this.beforeRender.add(tween);
   }
 
   get canvas() {

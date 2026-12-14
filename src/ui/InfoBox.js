@@ -7,6 +7,7 @@ export class InfoBox {
     this.app = app;
     this.el = el;
     app.events.on('selection:changed', (s) => this.show(s));
+    app.events.on('brush:changed', () => this.show({ kind: null }));
     this.show({ kind: null });
   }
 
@@ -21,6 +22,9 @@ export class InfoBox {
       this.el.innerHTML = `<b>${p.def.nombre}</b> · modo: ${MODE[this.app.selection.mode]}<br>`
         + 'W mover · E girar · R escalar · Supr eliminar'
         + (p.twin && sim ? '<br>La pieza gemela se ajusta en espejo.' : '');
+    } else if (this.app.brush?.active) {
+      this.el.innerHTML = '<b>Pincel de escultura</b><br>Arrastra sobre la carrocería para modelarla. '
+        + '[ y ] cambian el tamaño, B sale del pincel.<br>Arrastra fuera del coche para girar la cámara.';
     } else {
       this.el.innerHTML = 'Haz clic en un punto azul para deformar la carrocería, o en una pieza para ajustarla.<br>'
         + 'Añade piezas desde el panel. Arrastra el fondo para girar la cámara.';

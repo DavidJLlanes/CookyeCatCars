@@ -7,6 +7,7 @@
 //   selection:changed  { kind: 'handle' | 'part' | null, object }
 //   design:changed     algo del diseño ha cambiado (para autoguardado)
 //   design:loaded      se ha cargado un diseño completo { origen }
+//   history:changed    { canUndo, canRedo }
 
 export class EventBus {
   constructor() {

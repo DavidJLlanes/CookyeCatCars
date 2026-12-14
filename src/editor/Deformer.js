@@ -8,6 +8,9 @@ import * as THREE from 'three';
  * ponderada por una caída gaussiana según su distancia al punto. Así la malla
  * se deforma de forma suave y nunca se rompe.
  *
+ * Además, cada vértice puede llevar un desplazamiento propio de escultura
+ * (pincel), guardado en coordenadas de reposo.
+ *
  * Después se aplica una escala global (largo, ancho, alto) para "estirar".
  */
 export class Deformer {
@@ -17,6 +20,7 @@ export class Deformer {
     this.handles = [];
     this.scale = new THREE.Vector3(1, 1, 1);
     this.radius = 0.7;
+    this.sculpt = new Float32Array(this.rest.length);
   }
 
   addHandle({ nombre, rest, central = false, mirrorOf = null }) {
@@ -55,12 +59,14 @@ export class Deformer {
     const arr = pos.array;
     const p = new THREE.Vector3();
     const d = new THREE.Vector3();
+    const sc = this.sculpt;
+    const s = this.scale;
     for (let i = 0; i < arr.length; i += 3) {
       p.set(this.rest[i], this.rest[i + 1], this.rest[i + 2]);
-      this.deformPoint(p, d);
-      arr[i] = d.x;
-      arr[i + 1] = d.y;
-      arr[i + 2] = d.z;
+      this.displacementAt(p, d);
+      arr[i] = (p.x + d.x + sc[i]) * s.x;
+      arr[i + 1] = (p.y + d.y + sc[i + 1]) * s.y;
+      arr[i + 2] = (p.z + d.z + sc[i + 2]) * s.z;
     }
     pos.needsUpdate = true;
     this.geometry.computeVertexNormals();
@@ -86,6 +92,7 @@ export class Deformer {
 
   reset() {
     for (const h of this.handles) h.offset.set(0, 0, 0);
+    this.sculpt.fill(0);
     this.scale.set(1, 1, 1);
   }
 

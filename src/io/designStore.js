@@ -16,6 +16,7 @@ export function serialize(app) {
     version: FORMAT_VERSION,
     ajustes, // base, colores, pintura, proporciones, llantas, entorno…
     deformacion: app.car.deformer.handles.map((h) => h.offset.toArray()),
+    escultura: packSculpt(app.car.deformer.sculpt),
     piezas: app.parts.toJSON(),
   };
 }
@@ -33,9 +34,33 @@ export function deserialize(app, data, bases) {
   app.loadBase(app.design.base, { keepParts: false });
   const handles = app.car.deformer.handles;
   (data.deformacion ?? []).forEach((o, i) => handles[i]?.offset.fromArray(o));
+  unpackSculpt(data.escultura, app.car.deformer.sculpt);
   app.parts.fromJSON(data.piezas);
   app.updateCar();
   return true;
+}
+
+/**
+ * Escultura en formato compacto: solo los vértices movidos, en milímetros.
+ * [índice, x, y, z, índice, x, y, z, …]
+ */
+function packSculpt(arr) {
+  const out = [];
+  for (let i = 0; i < arr.length; i += 3) {
+    const x = Math.round(arr[i] * 1000), y = Math.round(arr[i + 1] * 1000), z = Math.round(arr[i + 2] * 1000);
+    if (x || y || z) out.push(i / 3, x, y, z);
+  }
+  return out.length ? out : undefined;
+}
+
+function unpackSculpt(list, arr) {
+  arr.fill(0);
+  if (!Array.isArray(list)) return;
+  for (let k = 0; k + 3 < list.length + 1; k += 4) {
+    const o = list[k] * 3;
+    if (o + 2 >= arr.length) continue;
+    arr[o] = list[k + 1] / 1000; arr[o + 1] = list[k + 2] / 1000; arr[o + 2] = list[k + 3] / 1000;
+  }
 }
 
 export function saveLocal(app) {
