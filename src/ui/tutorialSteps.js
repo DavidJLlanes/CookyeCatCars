@@ -13,6 +13,8 @@ export const TUTORIAL = {
     ['Ctrl+Z / Ctrl+Y', 'Deshacer / rehacer'],
     ['1 – 6', 'Vistas de cámara'],
     ['P', 'Mostrar u ocultar puntos'],
+    ['R', 'Coche al azar'],
+    ['C', 'Conducir (WASD o flechas, Esc para salir)'],
     ['Esc', 'Soltar el punto elegido'],
   ],
 };

@@ -143,3 +143,31 @@ export function sidePoint(car, z, j, u) {
   }
   return null;
 }
+
+/**
+ * Altura de la superficie de arriba de la carrocería en (x, z): entre el
+ * centro y el borde superior del anillo (capó, maletero). null fuera del coche.
+ */
+export function topSurface(car, x, z) {
+  const v = car.byId.carroceria.verts;
+  for (let i = 0; i < v.length - 1; i++) {
+    const z0 = v[i][4].z, z1 = v[i + 1][4].z;
+    if (z <= z0 && z >= z1) {
+      const t = (z0 - z) / (z0 - z1 || 1);
+      const yc = v[i][4].y + (v[i + 1][4].y - v[i][4].y) * t;
+      const ye = v[i][3].y + (v[i + 1][3].y - v[i][3].y) * t;
+      const xe = v[i][3].x + (v[i + 1][3].x - v[i][3].x) * t;
+      return yc + (ye - yc) * Math.min(1, Math.abs(x) / (xe || 1));
+    }
+  }
+  return null;
+}
+
+/** Normal hacia fuera (lado derecho) del lateral de la carrocería en z, tramo j. */
+export function sideNormal(car, z, j, u) {
+  const a = sidePoint(car, z + 0.08, j, u), b = sidePoint(car, z - 0.08, j, u);
+  const c = sidePoint(car, z, j, Math.min(1, u + 0.2)), d = sidePoint(car, z, j, Math.max(0, u - 0.2));
+  if (!a || !b || !c || !d) return new V3(1, 0, 0);
+  const n = new V3().subVectors(a, b).cross(new V3().subVectors(c, d)).normalize();
+  return n.x < 0 ? n.negate() : n;
+}

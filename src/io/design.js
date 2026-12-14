@@ -8,7 +8,7 @@ const KEY = 'cookyecatcars:modular';
 export const FORMAT = { version: 2, tipo: 'modular' };
 
 // Ajustes de la interfaz que no forman parte del diseño.
-const UI_ONLY = ['verPuntos', 'verRejilla'];
+export const UI_ONLY = ['verPuntos', 'verRejilla', 'plataforma', 'girar', 'lucesColor'];
 
 export function serialize(app) {
   const ajustes = structuredClone(app.design);

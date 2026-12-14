@@ -1,7 +1,8 @@
 import { paragolpesDelantero, luces } from './frontal.js';
 import { paragolpesTrasero, escape, portaRueda } from './trasera.js';
 import { aleron, capo, techo, laterales, retrovisores, snorkel } from './carroceria.js';
-import { vinilos, antena, faldillas, caja, accesorioTrasero } from './extras.js';
+import { antena, faldillas, caja, accesorioTrasero } from './extras.js';
+import { vinilos } from './vinilos.js';
 import { adornoTecho, adornoFrontal, adornoTrasero, alas, bujes, neones } from './fantasia.js';
 import { parrilla, faros, aletines, tomasLaterales, deflectores, parasol, ganchos } from './detalles.js';
 
@@ -42,3 +43,32 @@ export const GROUPS = {
   Laterales: ['laterales', 'aletines', 'tomasLaterales', 'faldillas', 'snorkel', 'retrovisores', 'vinilos', 'neones'],
   Fantasía: ['adornoTecho', 'adornoFrontal', 'adornoTrasero', 'alas', 'bujes'],
 };
+
+/**
+ * Zonas del coche que solo admiten una pieza a la vez. Si al poner una pieza
+ * ya hay otra en su misma zona (en otra ranura), la anterior se quita.
+ * Formato: zona → { ranura: '*' (todas sus variantes) | [variantes] }.
+ * Para una pieza nueva que choque con otras: añádela a la zona que ocupe.
+ */
+export const ZONAS = {
+  techo: { techo: '*', adornoTecho: '*', luces: ['sirena', 'taxi', 'barraTecho'] },
+  colaAlta: { aleron: ['gt', 'biplano', 'cisne'], adornoTrasero: ['ventilador', 'bandera'] },
+  porton: { portaRueda: '*', adornoTrasero: ['cohete'], accesorioTrasero: ['portabicis'] },
+  frenteBajo: { paragolpesDelantero: ['empujador', 'defensa'], adornoFrontal: ['quitanieves', 'dientes'] },
+};
+
+/** Zonas que ocupa una variante de una ranura. */
+export function zonesOf(slot, variant) {
+  return Object.entries(ZONAS)
+    .filter(([, z]) => z[slot] === '*' || z[slot]?.includes(variant))
+    .map(([k]) => k);
+}
+
+/** Ranuras de `parts` ({ ranura: variante }) que chocan con poner `variant` en `slot`. */
+export function conflictsWith(parts, slot, variant) {
+  const mine = zonesOf(slot, variant);
+  if (!mine.length) return [];
+  return Object.entries(parts)
+    .filter(([s, v]) => s !== slot && v && zonesOf(s, v).some((z) => mine.includes(z)))
+    .map(([s]) => s);
+}

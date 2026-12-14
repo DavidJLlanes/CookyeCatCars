@@ -3,6 +3,7 @@ import { LoftBlock, bilinear } from './LoftBlock.js';
 import { SLOTS, STOCK_PARTS } from '../parts/index.js';
 import { shape } from '../parts/util.js';
 import { buildWheel } from './wheels.js';
+import { mergeByMaterial } from './merge.js';
 
 // Coche modular: bloques low-poly, sus detalles encajados en caras, ruedas y
 // piezas por ranuras. Todo se recalcula a partir de los vértices de los
@@ -74,7 +75,7 @@ function disposeTree(obj) {
 
 export class ModularCar {
   /**
-   * opciones: { llantas, neumaticos, suspension, piezas }
+   * opciones: { llantas, neumaticos, suspension, piezas, posPiezas, numero }
    * piezas: { ranura: variante | null } cambios sobre las de serie.
    */
   constructor(base, materials, opciones = {}) {
@@ -171,11 +172,34 @@ export class ModularCar {
     if (!this.active) return;
     const s = shape(this);
     for (const [slot, v] of Object.entries(this.active)) {
-      const obj = SLOTS[slot].variantes[v].construir(s, this.materials, this);
+      const obj = this.placePart(slot, mergeByMaterial(SLOTS[slot].variantes[v].construir(s, this.materials, this)));
       obj.traverse((o) => { if (o.isMesh && !o.userData.sinSombra) o.castShadow = true; });
       obj.userData.ranura = slot;
       this.partsGroup.add(obj);
     }
+  }
+
+  /**
+   * Ajuste fino de una pieza puesta (design.posPiezas[ranura]):
+   * { y: altura, z: adelante/atrás (m), s: tamaño } respecto a su sitio.
+   * El tamaño crece desde el centro de la pieza, así que no se despega.
+   */
+  placePart(slot, obj) {
+    const a = this.design.posPiezas?.[slot];
+    if (!a || (!a.y && !a.z && (a.s ?? 1) === 1)) return obj;
+    const s = a.s ?? 1;
+    const c = new THREE.Box3().setFromObject(obj).getCenter(new V3());
+    const wrap = new THREE.Group();
+    wrap.add(obj);
+    wrap.scale.setScalar(s);
+    wrap.position.copy(c).multiplyScalar(1 - s).add(new V3(0, a.y ?? 0, a.z ?? 0));
+    return wrap;
+  }
+
+  /** Cambia los ajustes finos de las piezas (ver placePart). */
+  setPartOffsets(posPiezas) {
+    this.design.posPiezas = posPiezas;
+    this.update();
   }
 
   /** Desplazamientos de cada vértice respecto a su posición de serie (mm). */

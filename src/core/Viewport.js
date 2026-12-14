@@ -17,14 +17,17 @@ export const VIEWS = {
   cenital: { nombre: 'Cenital', dir: [0.001, 1, 0.0001] },
 };
 
+/** Alto de la plataforma del escaparate (el coche sube lo mismo). */
+export const PLATFORM_HEIGHT = 0.09;
+
 export class Viewport {
   constructor(container) {
-    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }); // alpha: fotos con fondo transparente
     // En móvil se limita la resolución interna para ir fluido.
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, device.mobile ? 1.5 : 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     container.appendChild(renderer.domElement);
 
@@ -59,6 +62,7 @@ export class Viewport {
     scene.add(ground);
     Object.assign(this, { renderer, scene, camera, orbit, sun, ground });
     this.buildFloor();
+    this.buildShowroom();
     this.setEnvironment(DEFAULT_ENVIRONMENT);
     this.beforeRender = new Set();
     // Si se asigna, sustituye al dibujado normal (lo usa el render final).
@@ -105,6 +109,75 @@ export class Viewport {
     floor.add(this.blob);
     this.floor = floor;
     this.scene.add(floor);
+  }
+
+  /**
+   * Escaparate: plataforma bajo el coche y focos de colores. Se activan con
+   * setShowroom(); el giro es el de la cámara (OrbitControls.autoRotate).
+   */
+  buildShowroom() {
+    const g = new THREE.Group();
+    const H = PLATFORM_HEIGHT;
+    const top = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.1, 3.2, H, 72),
+      new THREE.MeshStandardMaterial({ color: '#2a2d33', roughness: 0.35, metalness: 0.5, flatShading: true }),
+    );
+    top.position.y = H / 2;
+    top.receiveShadow = true;
+    const rim = new THREE.Mesh(
+      new THREE.TorusGeometry(3.15, 0.018, 6, 96),
+      new THREE.MeshStandardMaterial({ color: '#7fd4ff', emissive: '#5fc8ff', emissiveIntensity: 1.4 }),
+    );
+    rim.rotation.x = -Math.PI / 2;
+    rim.position.y = H * 0.55;
+    g.add(top, rim);
+    g.visible = false;
+    this.platform = g;
+
+    const spots = new THREE.Group();
+    for (const [color, pos] of [['#ff3fb4', [-4.5, 2.6, 2.5]], ['#22a7ff', [4.5, 2.6, -2.5]], ['#ffb020', [0.5, 3.2, -5.5]], ['#7c4dff', [0, 3.5, 5.5]]]) {
+      const l = new THREE.PointLight(color, 26, 14, 1.6);
+      l.position.set(...pos);
+      spots.add(l);
+    }
+    spots.visible = false;
+    this.spots = spots;
+    this.scene.add(g, spots);
+  }
+
+  /** { plataforma, girar, luces }: activa cada parte del escaparate. */
+  setShowroom({ plataforma = false, girar = false, luces = false } = {}) {
+    this.platform.visible = plataforma;
+    this.blob.position.y = 0.0015 + (plataforma ? PLATFORM_HEIGHT : 0);
+    this.orbit.autoRotate = girar;
+    this.orbit.autoRotateSpeed = 1.6;
+    this.spots.visible = luces;
+  }
+
+  /** Altura del suelo bajo el coche (sube con la plataforma). */
+  get floorY() {
+    return this.platform.visible ? PLATFORM_HEIGHT : 0;
+  }
+
+  /**
+   * Coloca la cámara al instante en una vista, a la distancia justa para que
+   * quepa el objeto. Devuelve la función que deja la cámara como estaba.
+   */
+  frame(key, object, margen = 1.12) {
+    const { camera, orbit } = this;
+    const prev = { pos: camera.position.clone(), target: orbit.target.clone() };
+    const sphere = new THREE.Box3().setFromObject(object).getBoundingSphere(new THREE.Sphere());
+    const fov = THREE.MathUtils.degToRad(camera.fov) / 2;
+    const fit = Math.min(fov, Math.atan(Math.tan(fov) * camera.aspect));
+    const dist = (sphere.radius / Math.sin(fit)) * margen;
+    orbit.target.copy(sphere.center);
+    camera.position.copy(new THREE.Vector3(...VIEWS[key].dir).normalize().multiplyScalar(dist).add(sphere.center));
+    camera.lookAt(orbit.target);
+    return () => {
+      camera.position.copy(prev.pos);
+      orbit.target.copy(prev.target);
+      camera.lookAt(orbit.target);
+    };
   }
 
   /** Tamaño de la sombra de contacto (largo y ancho del coche). */

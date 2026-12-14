@@ -193,14 +193,15 @@ export function buildBlocks(base) {
     detalles: cabinWindows(base.ventanas ?? 2, base.cabinaOpciones),
   });
 
-  const matAleta = base.aletas?.material ?? 'pintura';
+  // Material propio: copia el de serie (base.aletas.material) o el color elegido.
+  const matAleta = 'aleta';
   const x0 = xr - anchoRueda / 2, x1 = xr + anchoRueda / 2 + 0.02;
   const top = base.aletas?.alto ?? 2 * R + 0.12;
   blocks.push(fender('aletaDelantera', zr[0], R, x0, x1, top, matAleta));
   blocks.push(fender('aletaTrasera', zr[1], R, x0, x1, top, matAleta));
 
   const pb = base.paragolpes ?? {};
-  const matPar = pb.material ?? 'plastico';
+  const matPar = 'paragolpes'; // igual: copia pb.material o el color elegido
   const [d0, d1] = pb.alto ?? [-0.2, 0.04];
   const wf = m.frente[3] + 0.04, wr = m.cola[3] + 0.04;
   blocks.push(bumper('paragolpesDelantero', m.delante + 0.13, m.delante - 0.07, m.frente[1] + d0, m.frente[1] + d1, wf, matPar, 0));

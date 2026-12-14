@@ -1,47 +1,7 @@
 import * as THREE from 'three';
-import { box, cyl, tube, pair, segBox, topAt } from './util.js';
+import { box, cyl, tube, pair } from './util.js';
 
-// Vinilos, antena, faldillas, caja del pickup y accesorios traseros.
-
-/** Franjas a lo largo del coche por arriba (saltan los cristales). */
-function stripes(xs, ancho) {
-  return (s, m, car) => {
-    const z0 = s.frente[4].z - 0.02, z1 = s.cola[4].z + 0.02, N = 70;
-    const g = new THREE.Group();
-    let prev = null;
-    for (let n = 0; n <= N; n++) {
-      const z = z0 + ((z1 - z0) * n) / N;
-      const t = topAt(car, z);
-      const p = t.vidrio ? null : [z, t.y + 0.006];
-      if (p && prev) for (const x of xs) g.add(segBox([x, prev[1], prev[0]], [x, p[1], p[0]], ancho, 0.008, m.franja));
-      prev = p;
-    }
-    return g;
-  };
-}
-
-export const vinilos = {
-  nombre: 'Vinilos',
-  orden: 58,
-  variantes: {
-    dobles: { nombre: 'Dos franjas', construir: stripes([-0.13, 0.13], 0.12) },
-    central: { nombre: 'Franja central', construir: stripes([0], 0.22) },
-    lateral: {
-      nombre: 'Franja lateral',
-      construir: (s, m) => {
-        const pts = s.body.map((r) => new THREE.Vector3().lerpVectors(r[2], r[3], 0.25));
-        return pair((sx) => {
-          const g = new THREE.Group();
-          for (let i = 1; i < pts.length; i++) {
-            const a = pts[i - 1], b = pts[i];
-            g.add(segBox([sx * (a.x + 0.006), a.y, a.z], [sx * (b.x + 0.006), b.y, b.z], 0.01, 0.07, m.franja));
-          }
-          return g;
-        });
-      },
-    },
-  },
-};
+// Antena, faldillas, caja del pickup y accesorios traseros.
 
 export const antena = {
   nombre: 'Antena',

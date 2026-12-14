@@ -2,16 +2,21 @@ import { EventBus } from './core/EventBus.js';
 import { Viewport } from './core/Viewport.js';
 import { ModularCar } from './car/Car.js';
 import { BASES, DEFAULT_BASE } from './bases/index.js';
+import { SLOTS, conflictsWith } from './parts/index.js';
+import { randomDesign, randomParts, randomName } from './car/random.js';
+import { toast } from './ui/Toast.js';
 import { createMaterials, applyDesign } from './car/materials.js';
 import { Handles } from './editor/Handles.js';
 import { History } from './editor/History.js';
-import { serialize, deserialize, enableAutosave, loadLocal } from './io/design.js';
+import { serialize, deserialize, enableAutosave, loadLocal, UI_ONLY } from './io/design.js';
 import { readSharedDesign } from './io/share.js';
 import { Panel } from './ui/Panel.js';
 import { Toolbar } from './ui/Toolbar.js';
 import { InfoBox } from './ui/InfoBox.js';
 import { Tutorial } from './ui/Tutorial.js';
 import { TUTORIAL } from './ui/tutorialSteps.js';
+import { Gallery } from './ui/Gallery.js';
+import { Drive } from './drive/Drive.js';
 
 // Editor de coches modular low-poly: crea los módulos y los conecta.
 //
@@ -21,7 +26,9 @@ import { TUTORIAL } from './ui/tutorialSteps.js';
 //   parts/    catálogo de piezas por ranuras
 //   editor/   puntos arrastrables e historial
 //   io/       guardar, cargar, compartir y exportar
-//   ui/       panel, barra de herramientas y ayudas
+//   drive/    modo conducir y circuito
+//   ui/       panel, barra, galería online y ayudas
+//   (server/galeria.mjs es el servidor de la galería, aparte de la app)
 
 export const DEFAULT_DESIGN = {
   nombre: 'Mi coche',
@@ -33,6 +40,11 @@ export const DEFAULT_DESIGN = {
   colorDetalles: '#2b2e35',
   colorVinilo: '#f4f4f0',
   colorLlantas: '#e9ebef',
+  aletasPropias: false, // aletas en su propio color (si no, como las de serie)
+  colorAletas: '#2b2e35',
+  paragolpesPropios: false,
+  colorParagolpes: '#2b2e35',
+  numero: 7, // dorsal de los vinilos de carreras
   lunas: 'oscuro',
   llantas: BASES[DEFAULT_BASE].llantas ?? 'disco',
   neumaticos: BASES[DEFAULT_BASE].neumaticos ?? 'calle',
@@ -40,8 +52,13 @@ export const DEFAULT_DESIGN = {
   suavizado: false,
   entorno: 'estudioClaro',
   piezas: {}, // { ranura: variante | null } cambios sobre las de serie
+  posPiezas: {}, // { ranura: { y, z, s } } ajuste fino de cada pieza
+  // Solo interfaz (no se guardan con el diseño, ver io/design.js):
   verPuntos: true,
   verRejilla: false,
+  plataforma: false,
+  girar: false,
+  lucesColor: false,
 };
 
 export class App {
@@ -60,6 +77,8 @@ export class App {
     this.panel = new Panel(this);
     this.info = new InfoBox(this, infoEl);
     this.tutorial = new Tutorial(TUTORIAL);
+    this.drive = new Drive(this);
+    this.gallery = new Gallery(this);
     this.toolbar = new Toolbar(this, {
       onHelp: () => this.tutorial.openHelp(),
       onTogglePanel: () => this.panel.toggleSheet(),
@@ -101,10 +120,10 @@ export class App {
     }
     this.car = new ModularCar(BASES[id], this.materials, {
       llantas: d.llantas, neumaticos: d.neumaticos, suspension: d.suspension, piezas: d.piezas,
+      posPiezas: d.posPiezas, numero: d.numero,
     });
     if (forma) this.car.setShape(forma);
     this.viewport.scene.add(this.car.group);
-    this.viewport.orbit.target.y = BASES[id].camara?.alto ?? 0.7;
     this.viewport.setFootprint(...this.car.footprint());
     this.handles.rebuild();
     this.applyLook();
@@ -121,23 +140,65 @@ export class App {
 
   applyLook() {
     const d = this.design;
-    applyDesign(this.materials, d);
+    applyDesign(this.materials, d, BASES[d.base]);
     this.viewport.setEnvironment(d.entorno);
     this.viewport.grid.visible = d.verRejilla;
+    this.viewport.setShowroom({ plataforma: d.plataforma, girar: d.girar, luces: d.lucesColor });
+    this.car.group.position.y = this.viewport.floorY;
+    this.viewport.orbit.target.y = (BASES[d.base].camara?.alto ?? 0.7) + this.viewport.floorY;
   }
 
   setParts(piezas) {
     this.design.piezas = piezas;
     this.car.setParts(piezas);
     this.handles.rebuild();
+    this.events.emit('parts:changed');
     this.changed();
   }
 
+  /**
+   * Pone una pieza en su ranura ('serie', 'ninguna' o una variante). Si
+   * choca con otra pieza puesta (misma zona, ver parts/index.js → ZONAS),
+   * quita la otra y lo avisa.
+   */
   setSlot(slot, value) {
     const p = { ...this.design.piezas };
     if (value === 'serie') delete p[slot];
     else p[slot] = value === 'ninguna' ? null : value;
+    const variant = value === 'serie' ? this.car.stockParts[slot] : p[slot];
+    const removed = variant ? conflictsWith(this.car.effectiveParts(), slot, variant) : [];
+    for (const other of removed) {
+      if (this.car.stockParts[other]) p[other] = null;
+      else delete p[other];
+    }
     this.setParts(p);
+    if (removed.length) {
+      toast(`Quitado: ${removed.map((k) => SLOTS[k].nombre.toLowerCase()).join(', ')} (ocupaba el mismo sitio)`);
+      this.panel?.refresh(true);
+    }
+  }
+
+  /** Ajuste fino de una pieza: { y, z, s } (ver Car.placePart). null lo quita. */
+  setPartOffset(slot, valores) {
+    const pos = { ...this.design.posPiezas };
+    if (valores) pos[slot] = valores;
+    else delete pos[slot];
+    this.design.posPiezas = pos;
+    this.car.setPartOffsets(pos);
+  }
+
+  /** Coche al azar: base, colores, ruedas y piezas (ver car/random.js). */
+  randomize() {
+    const keepUI = Object.fromEntries(UI_ONLY.map((k) => [k, this.design[k]]));
+    this.design = { ...structuredClone(DEFAULT_DESIGN), ...keepUI, ...randomDesign() };
+    this.loadBase(this.design.base);
+    this.design.piezas = randomParts(this.car);
+    this.design.nombre = randomName();
+    this.car.setParts(this.design.piezas);
+    this.handles.rebuild();
+    this.applyLook();
+    this.panel?.refresh(true);
+    this.changed();
   }
 
   /** Tras cualquier cambio del diseño: autoguardado e historial. */

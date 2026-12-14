@@ -8,7 +8,7 @@ import { ENVIRONMENTS } from '../core/environments.js';
 import { VIEWS } from '../core/Viewport.js';
 import { device } from '../core/device.js';
 import { serialize } from '../io/design.js';
-import { exportGLB, exportSTL, capture } from '../io/export.js';
+import { exportGLB, exportSTL, photo, PHOTO } from '../io/export.js';
 import { library } from '../io/library.js';
 import { shareLink, copyToClipboard } from '../io/share.js';
 import { download, pickTextFile, slug } from '../io/files.js';
@@ -34,13 +34,16 @@ export class Panel {
     this.buildCar();
     this.buildPaint();
     this.buildParts();
+    this.buildAdjust();
     this.buildWheels();
     this.buildShape();
     this.buildScene();
+    this.buildPhotos();
     this.buildDesign();
     if (device.compact) this.gui.domElement.classList.add('hidden-sheet');
     // Cualquier coche nuevo (base, cargar, deshacer) actualiza el panel.
     app.events.on('car:built', () => this.refresh(true));
+    app.events.on('parts:changed', () => this.fillAdjust());
   }
 
   toggleSheet() {
@@ -49,7 +52,10 @@ export class Panel {
 
   /** Actualiza los controles; con rebuild, rehace las piezas (dependen de la base). */
   refresh(rebuild = false) {
-    if (rebuild) this.fillParts();
+    if (rebuild) {
+      this.fillParts();
+      this.fillAdjust();
+    }
     this.gui.controllersRecursive().forEach((c) => c.updateDisplay());
   }
 
@@ -66,6 +72,8 @@ export class Panel {
       app.setBase(id);
       this.refresh(true);
     });
+    f.add({ azar: () => { app.randomize(); toast(`🎲 ${app.design.nombre}`); } }, 'azar').name('🎲 Coche al azar');
+    f.add({ drive: () => app.drive.enter() }, 'drive').name('🏁 Conducir');
   }
 
   buildPaint() {
@@ -86,6 +94,14 @@ export class Panel {
     f.addColor(proxy, 'colorDetalles').name('Plásticos').onChange(() => this.look());
     f.addColor(proxy, 'colorVinilo').name('Vinilos').onChange(() => this.look());
     f.add(proxy, 'lunas', options(LUNAS)).name('Lunas').onChange(() => this.look());
+    f.add(proxy, 'aletasPropias').name('Aletas en otro color').onChange(() => this.look());
+    f.addColor(proxy, 'colorAletas').name('Color de aletas').onChange(() => this.look());
+    f.add(proxy, 'paragolpesPropios').name('Paragolpes en otro color').onChange(() => this.look());
+    f.addColor(proxy, 'colorParagolpes').name('Color de paragolpes').onChange(() => this.look());
+    f.add(proxy, 'numero', 0, 99, 1).name('Número del dorsal').onChange((v) => {
+      app.car.design.numero = v;
+      app.car.update();
+    }).onFinishChange(() => app.changed());
     f.close();
   }
 
@@ -124,6 +140,48 @@ export class Panel {
     f.add({ quitar: () => { app.setParts({}); this.refresh(true); } }, 'quitar').name('Volver a las de serie');
   }
 
+  buildAdjust() {
+    this.adjustFolder = this.gui.addFolder('Ajustar pieza');
+    this.adjustFolder.close();
+    this.fillAdjust();
+  }
+
+  /** Altura, posición y tamaño de una de las piezas puestas. */
+  fillAdjust() {
+    const { app } = this;
+    const f = this.adjustFolder;
+    if (!f || !app.car) return;
+    [...f.controllers].forEach((c) => c.destroy());
+    const slots = Object.keys(app.car.active ?? {});
+    if (!slots.length) {
+      f.add({ n: 'Pon antes alguna pieza' }, 'n').name('').disable();
+      return;
+    }
+    if (!slots.includes(this.adjustSlot)) this.adjustSlot = slots[0];
+    const sel = { ranura: this.adjustSlot };
+    const vals = { y: 0, z: 0, s: 1 };
+    const load = () => Object.assign(vals, { y: 0, z: 0, s: 1 }, app.design.posPiezas?.[this.adjustSlot]);
+    load();
+    const apply = () => app.setPartOffset(this.adjustSlot, { ...vals });
+    const ctrls = [];
+    f.add(sel, 'ranura', Object.fromEntries(slots.map((k) => [SLOTS[k].nombre, k]))).name('Pieza').onChange((k) => {
+      this.adjustSlot = k;
+      load();
+      ctrls.forEach((c) => c.updateDisplay());
+    });
+    ctrls.push(
+      f.add(vals, 'y', -0.3, 0.3, 0.005).name('Altura').onChange(apply).onFinishChange(() => app.changed()),
+      f.add(vals, 'z', -0.4, 0.4, 0.005).name('Adelante / atrás').onChange(apply).onFinishChange(() => app.changed()),
+      f.add(vals, 's', 0.5, 1.6, 0.01).name('Tamaño').onChange(apply).onFinishChange(() => app.changed()),
+    );
+    f.add({ r: () => {
+      app.setPartOffset(this.adjustSlot, null);
+      load();
+      ctrls.forEach((c) => c.updateDisplay());
+      app.changed();
+    } }, 'r').name('Dejarla en su sitio');
+  }
+
   buildWheels() {
     const { app } = this;
     const p = this.proxy;
@@ -150,9 +208,23 @@ export class Panel {
     const f = this.gui.addFolder('Escena');
     f.add(this.proxy, 'entorno', options(ENVIRONMENTS)).name('Entorno').onChange(() => this.look());
     f.add(this.proxy, 'verRejilla').name('Rejilla').onChange(() => app.applyLook());
+    f.add(this.proxy, 'plataforma').name('Plataforma de escaparate').onChange(() => app.applyLook());
+    f.add(this.proxy, 'girar').name('Girar alrededor').onChange(() => app.applyLook());
+    f.add(this.proxy, 'lucesColor').name('Focos de colores').onChange(() => app.applyLook());
     Object.entries(VIEWS).forEach(([k, v], i) => {
       f.add({ go: () => app.viewport.setView(k) }, 'go').name(`Vista ${v.nombre.toLowerCase()} (${i + 1})`);
     });
+    f.close();
+  }
+
+  buildPhotos() {
+    const f = this.gui.addFolder('Fotos');
+    const views = { 'Como se ve ahora': 'actual', ...Object.fromEntries(Object.entries(VIEWS).map(([k, v]) => [v.nombre, k])) };
+    f.add(PHOTO, 'encuadre', views).name('Encuadre');
+    f.add(PHOTO, 'transparente').name('Fondo transparente');
+    f.add(PHOTO, 'marco').name('Marco con el nombre');
+    f.add(PHOTO, 'escala', { Normal: 1, Grande: 2, 'Muy grande': 4 }).name('Tamaño');
+    f.add({ go: () => photo(this.app).then(() => toast('Foto guardada')) }, 'go').name('📷 Hacer foto');
     f.close();
   }
 
@@ -195,8 +267,7 @@ export class Panel {
       toast(ok ? 'Enlace copiado al portapapeles' : 'No se pudo copiar: el enlace está en la barra de direcciones');
       if (!ok) history.replaceState(null, '', link);
     } }, 'share').name('🔗 Copiar enlace para compartir');
-    f.add({ shot: () => capture(app) }, 'shot').name('📷 Captura (PNG)');
-    f.add({ big: () => { capture(app, { scale: 4 }); toast('Imagen grande guardada'); } }, 'big').name('🖼 Imagen grande (PNG)');
+    f.add({ gal: () => app.gallery.open() }, 'gal').name('🌍 Galería online');
     f.add({ exp: () => download(JSON.stringify(serialize(app), null, 2), `${slug(app.design.nombre)}.json`, 'application/json') }, 'exp').name('Exportar diseño (.json)');
     f.add({ imp: async () => {
       try {

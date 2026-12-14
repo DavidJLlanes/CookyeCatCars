@@ -35,15 +35,84 @@ export function exportSTL(app) {
 
 /** Imagen PNG de la vista actual, a `scale` veces la resolución de pantalla. */
 export function capture(app, { scale = 2 } = {}) {
-  const { renderer } = app.viewport;
+  return photo(app, { escala: scale });
+}
+
+/** Opciones de las fotos (el panel las cambia; la barra usa las mismas). */
+export const PHOTO = {
+  encuadre: 'actual', // 'actual' o una clave de VIEWS (core/Viewport.js)
+  transparente: false,
+  marco: false,
+  escala: 2,
+};
+
+/**
+ * Foto del coche: encuadre preparado, fondo transparente opcional y marco
+ * con el nombre. Descarga el PNG y devuelve su data URL.
+ */
+export async function photo(app, opciones = {}) {
+  const o = { ...PHOTO, ...opciones };
+  const url = renderImage(app, o);
+  const final = o.marco ? await addFrame(url, app.design.nombre, o.transparente) : url;
+  download(final, `${slug(app.design.nombre)}.png`);
+  return final;
+}
+
+/** Dibuja la escena con las opciones de foto y devuelve el PNG (data URL). */
+export function renderImage(app, { encuadre = 'actual', transparente = false, escala = 2 } = {}) {
+  const vp = app.viewport;
+  const { renderer, scene } = vp;
   const restore = hideHelpers(app);
+  const back = encuadre !== 'actual' ? vp.frame(encuadre, app.car.group, 0.95) : null;
+  const bg = scene.background;
+  const floor = vp.floor.visible;
+  if (transparente) {
+    scene.background = null;
+    vp.floor.visible = false;
+  }
   const ratio = renderer.getPixelRatio();
-  renderer.setPixelRatio(ratio * scale);
-  app.viewport.render();
+  renderer.setPixelRatio(ratio * escala);
+  vp.render();
   const url = renderer.domElement.toDataURL('image/png');
   renderer.setPixelRatio(ratio);
+  scene.background = bg;
+  vp.floor.visible = floor;
+  back?.();
   restore();
-  app.viewport.render();
-  download(url, `${slug(app.design.nombre)}.png`);
+  vp.render();
   return url;
+}
+
+/** Marco de foto: franja de abajo con el nombre del coche y la marca. */
+function addFrame(url, nombre, transparente) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const w = img.width, h = img.height;
+      const band = Math.round(h * 0.13), pad = Math.round(h * 0.025);
+      const c = document.createElement('canvas');
+      c.width = w + pad * 2;
+      c.height = h + pad + band;
+      const g = c.getContext('2d');
+      if (!transparente) {
+        g.fillStyle = '#15171c';
+        g.fillRect(0, 0, c.width, c.height);
+      }
+      g.drawImage(img, pad, pad);
+      g.fillStyle = '#15171c';
+      g.fillRect(0, h + pad, c.width, band);
+      g.fillStyle = '#ff7a00';
+      g.fillRect(pad, h + pad + band * 0.18, Math.max(6, band * 0.06), band * 0.64);
+      g.fillStyle = '#f4f4f0';
+      g.textBaseline = 'middle';
+      g.font = `700 ${Math.round(band * 0.42)}px system-ui, sans-serif`;
+      g.fillText(nombre || 'Mi coche', pad + band * 0.2, h + pad + band * 0.5);
+      g.fillStyle = '#9aa1ab';
+      g.textAlign = 'right';
+      g.font = `600 ${Math.round(band * 0.24)}px system-ui, sans-serif`;
+      g.fillText('🐾 CookyeCat Cars', c.width - pad, h + pad + band * 0.5);
+      resolve(c.toDataURL('image/png'));
+    };
+    img.src = url;
+  });
 }

@@ -1,6 +1,7 @@
 import { VIEWS } from '../core/Viewport.js';
 import { device } from '../core/device.js';
-import { capture } from '../io/export.js';
+import { photo } from '../io/export.js';
+import { toast } from './Toast.js';
 
 // Barra de herramientas flotante (arriba, centrada). Para añadir un botón:
 // una entrada en `buttons`.
@@ -19,6 +20,10 @@ export class Toolbar {
       app.panel.refresh();
       sync();
     };
+    const randomCar = () => {
+      app.randomize();
+      toast(`🎲 ${app.design.nombre}`);
+    };
     const buttons = [
       device.compact && { id: 'panel', icon: '☰', label: 'Panel', action: onTogglePanel },
       { id: 'undo', icon: '↶', label: 'Deshacer (Ctrl+Z)', action: () => app.history.undo() },
@@ -28,7 +33,10 @@ export class Toolbar {
         viewIndex = (viewIndex + 1) % viewKeys.length;
         app.viewport.setView(viewKeys[viewIndex]);
       } },
-      { id: 'shot', icon: '📷', label: 'Captura', action: () => capture(app) },
+      { id: 'random', icon: '🎲', label: 'Coche al azar (R)', action: () => randomCar() },
+      { id: 'drive', icon: '🏁', label: 'Conducir (C)', action: () => app.drive.enter() },
+      { id: 'shot', icon: '📷', label: 'Foto (opciones en Fotos)', action: () => photo(app) },
+      { id: 'gallery', icon: '🌍', label: 'Galería online', action: () => app.gallery.open() },
       { id: 'help', icon: '?', label: 'Ayuda y atajos', action: onHelp },
     ].filter(Boolean);
 
@@ -46,9 +54,13 @@ export class Toolbar {
 
     window.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select')) return;
+      if (app.drive?.active || app.gallery?.isOpen) return;
       const n = Number(e.key);
       if (n >= 1 && n <= viewKeys.length) app.viewport.setView(viewKeys[n - 1]);
-      if (e.key.toLowerCase() === 'p') togglePoints();
+      const k = e.key.toLowerCase();
+      if (k === 'p') togglePoints();
+      if (k === 'r') randomCar();
+      if (k === 'c') app.drive.enter();
     });
 
     const sync = () => {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { device } from '../core/device.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 
 // Puntos arrastrables: uno por vértice editable de cada bloque visible.
@@ -10,7 +11,8 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js';
 
 const LAYER = 1;
 
-const GEO = new THREE.SphereGeometry(0.035, 12, 8);
+// En pantallas táctiles, puntos más grandes: se aciertan mejor con el dedo.
+const GEO = new THREE.SphereGeometry(device.touch ? 0.05 : 0.035, 12, 8);
 const MAT = new THREE.MeshBasicMaterial({ color: '#2b7bff', depthTest: false, transparent: true, opacity: 0.9 });
 const SEL = new THREE.MeshBasicMaterial({ color: '#ff7a00', depthTest: false });
 

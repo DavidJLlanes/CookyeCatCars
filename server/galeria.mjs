@@ -1,0 +1,224 @@
+#!/usr/bin/env node
+// Galería online de CookyeCat Cars: servidor pequeño, sin dependencias
+// (solo Node 18 o superior). Guarda los coches publicados en archivos JSON.
+//
+//   GET    /api/galeria?orden=recientes|votos&pagina=0   lista (24 por página)
+//   GET    /api/galeria/:id                              diseño completo
+//   GET    /api/galeria/:id/foto                         miniatura (JPEG)
+//   POST   /api/galeria                                  publicar { nombre, autor, diseno, foto }
+//   POST   /api/galeria/:id/voto                         votar (uno por persona y coche)
+//   GET    /api/semana                                   coche de la semana
+//   DELETE /api/galeria/:id   (cabecera X-Clave)         borrar (moderación)
+//
+// Variables de entorno:
+//   GALERIA_PUERTO (8787), GALERIA_DATOS (./datos-galeria),
+//   GALERIA_CLAVE (clave para borrar; sin ella no se puede borrar).
+//
+// Pensado para ir detrás de un proxy (nginx) que pase X-Real-IP.
+
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+const PUERTO = Number(process.env.GALERIA_PUERTO ?? 8787);
+const DATOS = path.resolve(process.env.GALERIA_DATOS ?? './datos-galeria');
+const CLAVE = process.env.GALERIA_CLAVE ?? '';
+
+const LIMITES = {
+  cuerpo: 600 * 1024, // bytes de una petición
+  foto: 400 * 1024, // bytes de la miniatura en base64
+  diseno: 120 * 1024, // bytes del diseño en JSON
+  porPagina: 24,
+  publicarPorHora: 6, // por persona
+  votosPorHora: 120,
+  semana: 7 * 24 * 3600 * 1000,
+};
+
+// ---- Almacenamiento: indice.json (lista), votos.json y coches/<id>.json ----
+
+const COCHES = path.join(DATOS, 'coches');
+fs.mkdirSync(COCHES, { recursive: true });
+const SAL = leer('sal.json', null) ?? guardar('sal.json', crypto.randomBytes(16).toString('hex'));
+
+function leer(nombre, defecto) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(DATOS, nombre), 'utf8'));
+  } catch {
+    return defecto;
+  }
+}
+
+/** Escritura atómica: a un temporal y luego se renombra. */
+function guardar(nombre, datos) {
+  const destino = path.join(DATOS, nombre);
+  fs.mkdirSync(path.dirname(destino), { recursive: true });
+  const tmp = `${destino}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(datos));
+  fs.renameSync(tmp, destino);
+  return datos;
+}
+
+let indice = leer('indice.json', []); // [{ id, nombre, autor, base, fecha, votos }]
+let votos = leer('votos.json', {}); // { id: { persona: fecha } }
+
+// ---- Utilidades HTTP ----
+
+function responder(res, estado, datos, tipo = 'application/json; charset=utf-8') {
+  const cuerpo = Buffer.isBuffer(datos) ? datos : Buffer.from(JSON.stringify(datos));
+  res.writeHead(estado, { 'Content-Type': tipo, 'Content-Length': cuerpo.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+  res.end(cuerpo);
+}
+
+const error = (res, estado, mensaje) => responder(res, estado, { error: mensaje });
+
+function leerCuerpo(req) {
+  return new Promise((resolve, reject) => {
+    let total = 0;
+    const partes = [];
+    req.on('data', (c) => {
+      total += c.length;
+      if (total > LIMITES.cuerpo) {
+        reject(Object.assign(new Error('Demasiado grande'), { estado: 413 }));
+        req.destroy();
+      } else partes.push(c);
+    });
+    req.on('end', () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(partes).toString('utf8') || '{}'));
+      } catch {
+        reject(Object.assign(new Error('JSON no válido'), { estado: 400 }));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+/** Identificador anónimo de quien llama (IP con sal, nunca la IP en claro). */
+function persona(req) {
+  const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+  const ip = (local && req.headers['x-real-ip']) || req.socket.remoteAddress || '';
+  return crypto.createHash('sha256').update(SAL + ip).digest('hex').slice(0, 24);
+}
+
+// Límite de peticiones por persona y hora (en memoria).
+const cuentas = new Map();
+function permitido(tipo, quien, max) {
+  const k = `${tipo}:${quien}`;
+  const ahora = Date.now();
+  const lista = (cuentas.get(k) ?? []).filter((t) => ahora - t < 3600 * 1000);
+  if (lista.length >= max) return false;
+  lista.push(ahora);
+  cuentas.set(k, lista);
+  return true;
+}
+setInterval(() => cuentas.clear(), 6 * 3600 * 1000).unref();
+
+const texto = (v, max) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max);
+const nuevoId = () => crypto.randomBytes(6).toString('base64url');
+const valido = (id) => /^[A-Za-z0-9_-]{6,16}$/.test(id);
+
+function votosSemana(id, desde) {
+  return Object.values(votos[id] ?? {}).filter((t) => t >= desde).length;
+}
+
+// ---- Rutas ----
+
+async function atender(req, res) {
+  const url = new URL(req.url, 'http://x');
+  const partes = url.pathname.replace(/^\/+|\/+$/g, '').split('/'); // ['api', 'galeria', id, ...]
+  if (partes[0] !== 'api') return error(res, 404, 'No existe');
+
+  if (req.method === 'GET' && partes[1] === 'semana' && partes.length === 2) {
+    const desde = Date.now() - LIMITES.semana;
+    let mejor = null, max = 0;
+    for (const c of indice) {
+      const n = votosSemana(c.id, desde);
+      if (n > max || (n === max && n > 0 && c.fecha > mejor.fecha)) { mejor = c; max = n; }
+    }
+    return responder(res, 200, mejor ? { ...mejor, votosSemana: max } : null);
+  }
+
+  if (partes[1] !== 'galeria') return error(res, 404, 'No existe');
+  const id = partes[2];
+
+  if (req.method === 'GET' && !id) {
+    const orden = url.searchParams.get('orden') === 'votos' ? 'votos' : 'recientes';
+    const pagina = Math.max(0, Number(url.searchParams.get('pagina')) || 0);
+    const lista = [...indice].sort(orden === 'votos' ? (a, b) => b.votos - a.votos || b.fecha - a.fecha : (a, b) => b.fecha - a.fecha);
+    const n = LIMITES.porPagina;
+    return responder(res, 200, { coches: lista.slice(pagina * n, pagina * n + n), total: lista.length, pagina });
+  }
+
+  if (req.method === 'POST' && !id) {
+    const quien = persona(req);
+    if (!permitido('publicar', quien, LIMITES.publicarPorHora)) return error(res, 429, 'Has publicado muchos coches seguidos. Prueba dentro de un rato.');
+    const b = await leerCuerpo(req);
+    const diseno = b.diseno;
+    if (!diseno || diseno.tipo !== 'modular' || typeof diseno.ajustes !== 'object') return error(res, 400, 'El diseño no es válido');
+    if (JSON.stringify(diseno).length > LIMITES.diseno) return error(res, 413, 'El diseño es demasiado grande');
+    const foto = String(b.foto ?? '');
+    if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(foto) || foto.length > LIMITES.foto) return error(res, 400, 'La foto no es válida');
+    const coche = {
+      id: nuevoId(),
+      nombre: texto(b.nombre, 40) || 'Sin nombre',
+      autor: texto(b.autor, 30) || 'Anónimo',
+      base: texto(diseno.ajustes.base, 20),
+      fecha: Date.now(),
+      votos: 0,
+    };
+    guardar(`coches/${coche.id}.json`, { ...coche, diseno, foto, persona: quien });
+    indice.push(coche);
+    guardar('indice.json', indice);
+    return responder(res, 201, coche);
+  }
+
+  if (!valido(id ?? '')) return error(res, 404, 'No existe');
+  const meta = indice.find((c) => c.id === id);
+  if (!meta) return error(res, 404, 'Ese coche ya no está en la galería');
+
+  if (req.method === 'GET' && partes.length === 3) {
+    const c = leer(`coches/${id}.json`, null);
+    return c ? responder(res, 200, { ...meta, diseno: c.diseno }) : error(res, 404, 'No existe');
+  }
+
+  if (req.method === 'GET' && partes[3] === 'foto') {
+    const c = leer(`coches/${id}.json`, null);
+    if (!c) return error(res, 404, 'No existe');
+    const img = Buffer.from(c.foto.split(',')[1], 'base64');
+    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': img.length, 'Cache-Control': 'public, max-age=86400' });
+    return res.end(img);
+  }
+
+  if (req.method === 'POST' && partes[3] === 'voto') {
+    const quien = persona(req);
+    if (!permitido('votar', quien, LIMITES.votosPorHora)) return error(res, 429, 'Demasiados votos seguidos');
+    votos[id] ??= {};
+    if (votos[id][quien]) return responder(res, 200, { votos: meta.votos, yaVotado: true });
+    votos[id][quien] = Date.now();
+    meta.votos = Object.keys(votos[id]).length;
+    guardar('votos.json', votos);
+    guardar('indice.json', indice);
+    return responder(res, 200, { votos: meta.votos });
+  }
+
+  if (req.method === 'DELETE' && partes.length === 3) {
+    const clave = String(req.headers['x-clave'] ?? '');
+    const ok = CLAVE && clave.length === CLAVE.length && crypto.timingSafeEqual(Buffer.from(clave), Buffer.from(CLAVE));
+    if (!ok) return error(res, 403, 'Clave incorrecta');
+    indice = indice.filter((c) => c.id !== id);
+    delete votos[id];
+    fs.rmSync(path.join(COCHES, `${id}.json`), { force: true });
+    guardar('indice.json', indice);
+    guardar('votos.json', votos);
+    return responder(res, 200, { borrado: id });
+  }
+
+  return error(res, 405, 'Método no permitido');
+}
+
+http.createServer((req, res) => {
+  atender(req, res).catch((e) => error(res, e.estado ?? 500, e.estado ? e.message : 'Error del servidor'));
+}).listen(PUERTO, '127.0.0.1', () => {
+  console.log(`Galería de CookyeCat Cars en http://127.0.0.1:${PUERTO} (datos en ${DATOS})`);
+});

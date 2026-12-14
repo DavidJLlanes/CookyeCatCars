@@ -23,6 +23,10 @@ export function createMaterials() {
     pintura: std('#ff7b2e', { roughness: 0.38 }),
     techo: std('#ff7b2e', { roughness: 0.38 }), // la cabina: igual que la pintura salvo con techo bicolor
     plastico: std('#2b2e35', { roughness: 0.8 }),
+    // Aletas y paragolpes: copian el material de serie de la base (pintura,
+    // plástico o metal) salvo que el diseño les dé su propio color.
+    aleta: std('#ff7b2e'),
+    paragolpes: std('#2b2e35'),
     metal: std('#3a3d44', { roughness: 0.45, metalness: 0.6 }),
     cristal: std('#1d2a3a', { roughness: 0.12, metalness: 0.3 }),
     faro: std('#fff6d8', { emissive: '#fff1c2', emissiveIntensity: 0.9 }),
@@ -43,8 +47,8 @@ export function createMaterials() {
   };
 }
 
-/** Aplica al material los colores y el acabado del diseño. */
-export function applyDesign(m, d) {
+/** Aplica al material los colores y el acabado del diseño (y de la base). */
+export function applyDesign(m, d, base = {}) {
   const a = ACABADOS[d.acabado] ?? ACABADOS.brillo;
   for (const k of ['pintura', 'techo']) {
     m[k].roughness = a.roughness;
@@ -56,6 +60,13 @@ export function applyDesign(m, d) {
   m.franja.color.set(d.colorVinilo ?? '#f4f4f0');
   m.franja.roughness = a.roughness;
   m.llanta.color.set(d.colorLlantas);
+  for (const [k, src, own, color] of [
+    ['aleta', base.aletas?.material ?? 'pintura', d.aletasPropias, d.colorAletas],
+    ['paragolpes', base.paragolpes?.material ?? 'plastico', d.paragolpesPropios, d.colorParagolpes],
+  ]) {
+    m[k].copy(m[src]);
+    if (own) m[k].color.set(color);
+  }
   m.cristal.color.set((LUNAS[d.lunas] ?? LUNAS.oscuro).color);
   for (const mat of Object.values(m)) {
     if (mat.flatShading !== !d.suavizado) {
