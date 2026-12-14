@@ -1,17 +1,36 @@
 import * as THREE from 'three';
 
-// Interpolación suave (coseno) entre los puntos de una curva [[t, v], ...].
+// ---------------------------------------------------------------------------
+// Curvas
+// ---------------------------------------------------------------------------
+
+/**
+ * Interpolación cúbica monótona (Fritsch–Carlson) de una curva [[t, v], ...].
+ * Pasa por todos los puntos, no hace "rebotes" entre ellos y mantiene la
+ * pendiente continua, así que la superficie sale lisa.
+ */
 export function sampleCurve(curve, t) {
+  const n = curve.length;
   if (t <= curve[0][0]) return curve[0][1];
-  for (let i = 1; i < curve.length; i++) {
-    const [t1, v1] = curve[i];
-    if (t <= t1) {
-      const [t0, v0] = curve[i - 1];
-      const u = (t - t0) / (t1 - t0);
-      return v0 + (v1 - v0) * (1 - Math.cos(Math.PI * u)) / 2;
-    }
-  }
-  return curve[curve.length - 1][1];
+  if (t >= curve[n - 1][0]) return curve[n - 1][1];
+  let i = 1;
+  while (t > curve[i][0]) i++;
+  const slope = (a) => (curve[a + 1][1] - curve[a][1]) / (curve[a + 1][0] - curve[a][0]);
+  const tangent = (k) => {
+    if (k === 0) return slope(0);
+    if (k === n - 1) return slope(n - 2);
+    const s0 = slope(k - 1), s1 = slope(k);
+    if (s0 * s1 <= 0) return 0;
+    return (2 * s0 * s1) / (s0 + s1);
+  };
+  const [t0, v0] = curve[i - 1];
+  const [t1, v1] = curve[i];
+  const h = t1 - t0;
+  const u = (t - t0) / h;
+  const m0 = tangent(i - 1) * h;
+  const m1 = tangent(i) * h;
+  const u2 = u * u, u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * v0 + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * v1 + (u3 - u2) * m1;
 }
 
 const smoothstep = (a, b, x) => {
@@ -19,139 +38,319 @@ const smoothstep = (a, b, x) => {
   return u * u * (3 - 2 * u);
 };
 
-// Superelipse: da una sección de "caja redondeada".
-const se = (v, p) => Math.sign(v) * Math.pow(Math.abs(v), p);
-
-/**
- * Genera la malla de la carrocería a partir de una base.
- * La malla es simétrica respecto al plano x = 0: el vértice j de cada anillo
- * tiene su gemelo en el índice (segments/2 - j) del mismo anillo.
- */
-export function buildCarBody(base, { rings = 96, segments = 64 } = {}) {
-  const L = base.largo;
-  const positions = [];
-  const wheelZ = base.ruedas.ejes.map((t) => L / 2 - t * L);
-  const archR = base.ruedas.radio * 1.12;
-  const archY = base.ruedas.radio;
-
-  for (let i = 0; i < rings; i++) {
-    const t = i / (rings - 1);
-    const z = L / 2 - t * L;
-    // Cerramos los extremos encogiendo un poco los primeros y últimos anillos.
-    const endShrink = Math.sin(Math.min(1, Math.min(t, 1 - t) / 0.04) * Math.PI * 0.5) ** 0.35;
-    const w = sampleCurve(base.semiAncho, t) * (0.35 + 0.65 * endShrink);
-    const bottom = sampleCurve(base.bajos, t);
-    const top = sampleCurve(base.techo, t);
-    const belt = sampleCurve(base.cintura, t);
-    const mid = (top + bottom) / 2;
-    const hh = ((top - bottom) / 2) * (0.6 + 0.4 * endShrink);
-
-    for (let j = 0; j < segments; j++) {
-      // Ángulo empezando a la derecha (x+), en sentido antihorario visto desde el morro.
-      const a = (j / segments) * Math.PI * 2;
-      let x = w * se(Math.cos(a), 0.45);
-      let y = mid + hh * se(Math.sin(a), 0.45);
-
-      // Habitáculo: por encima de la cintura, el ancho se reduce hacia el techo.
-      if (top > belt + 0.05) {
-        const k = smoothstep(belt, top, y);
-        x *= 1 - (1 - base.estrechamientoTecho) * k;
-      }
-
-      // Pasos de rueda: los vértices laterales se apartan del arco de la rueda.
-      for (const wz of wheelZ) {
-        const dz = z - wz;
-        // Solo afecta a los laterales y los bajos, no a la parte superior del capó.
-        if (Math.abs(x) > w * 0.5 && Math.abs(dz) < archR) {
-          const arcTop = Math.min(archY + Math.sqrt(archR * archR - dz * dz), top - 0.05);
-          const k = smoothstep(w * 0.5, w * 0.85, Math.abs(x)) * (1 - smoothstep(0, 0.5, Math.sin(a)));
-          if (y < arcTop) y += (arcTop - y) * k;
-        }
-      }
-
-      positions.push(x, y, z);
-    }
-  }
-
-  // Tapas de los extremos (un vértice central en cada uno).
-  const frontCenter = positions.length / 3;
-  {
-    let cy = 0;
-    for (let j = 0; j < segments; j++) cy += positions[j * 3 + 1];
-    positions.push(0, cy / segments, L / 2);
-  }
-  const rearCenter = positions.length / 3;
-  {
-    let cy = 0;
-    const o = (rings - 1) * segments;
-    for (let j = 0; j < segments; j++) cy += positions[(o + j) * 3 + 1];
-    positions.push(0, cy / segments, -L / 2);
-  }
-
-  const indices = [];
-  for (let i = 0; i < rings - 1; i++) {
-    for (let j = 0; j < segments; j++) {
-      const a = i * segments + j;
-      const b = i * segments + ((j + 1) % segments);
-      const c = (i + 1) * segments + j;
-      const d = (i + 1) * segments + ((j + 1) % segments);
-      indices.push(a, c, b, b, c, d);
-    }
-  }
-  for (let j = 0; j < segments; j++) {
-    const jn = (j + 1) % segments;
-    indices.push(frontCenter, j, jn);
-    const o = (rings - 1) * segments;
-    indices.push(rearCenter, o + jn, o + j);
-  }
-
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-/** Centros de las ruedas en reposo (un objeto por rueda). */
-export function wheelLayout(base) {
-  const L = base.largo;
-  const { radio, ancho, ejes } = base.ruedas;
-  const out = [];
-  for (const t of ejes) {
-    const z = L / 2 - t * L;
-    const x = sampleCurve(base.semiAncho, t) - ancho / 2 + 0.02;
-    out.push({ pos: new THREE.Vector3(x, radio, z), lado: 1 });
-    out.push({ pos: new THREE.Vector3(-x, radio, z), lado: -1 });
+// Catmull-Rom uniforme entre p1 y p2.
+function catmull(p0, p1, p2, p3, u, out) {
+  const u2 = u * u, u3 = u2 * u;
+  for (let c = 0; c < 2; c++) {
+    out[c] = 0.5 * (2 * p1[c] + (-p0[c] + p2[c]) * u + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * u2
+      + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * u3);
   }
   return out;
 }
 
-/**
- * Puntos de control predefinidos: los de la línea central (sin pareja) y los
- * laterales, que van por parejas simétricas.
- */
-export function controlPointLayout(base) {
-  const L = base.largo;
-  const at = (t) => L / 2 - t * L;
-  const top = (t) => sampleCurve(base.techo, t);
-  const bot = (t) => sampleCurve(base.bajos, t);
-  const w = (t) => sampleCurve(base.semiAncho, t);
-  const belt = (t) => sampleCurve(base.cintura, t);
+// ---------------------------------------------------------------------------
+// Sección transversal
+// ---------------------------------------------------------------------------
 
-  const central = [
-    { nombre: 'Paragolpes delantero', p: [0, (top(0) + bot(0)) / 2, L / 2] },
-    { nombre: 'Capó', p: [0, top(0.18), at(0.18)] },
-    { nombre: 'Parabrisas', p: [0, (top(0.3) + top(0.44)) / 2, at(0.37)] },
-    { nombre: 'Techo', p: [0, top(0.56), at(0.56)] },
-    { nombre: 'Luneta / zaga', p: [0, top(0.8), at(0.8)] },
-    { nombre: 'Paragolpes trasero', p: [0, (top(1) + bot(1)) / 2, -L / 2] },
-  ];
-  const lateral = [
-    { nombre: 'Aleta delantera', p: [w(0.12), belt(0.12) - 0.08, at(0.12)] },
-    { nombre: 'Puerta', p: [w(0.48), (belt(0.48) + bot(0.48)) / 2 + 0.05, at(0.48)] },
-    { nombre: 'Aleta trasera', p: [w(0.86), belt(0.86) - 0.08, at(0.86)] },
-    { nombre: 'Pilar / techo lateral', p: [w(0.55) * base.estrechamientoTecho, (belt(0.55) + top(0.55)) / 2 + 0.1, at(0.55)] },
-    { nombre: 'Taloneras', p: [w(0.5), bot(0.5) + 0.06, at(0.5)] },
-  ];
-  return { central, lateral };
+// La media sección (lado derecho) va del centro de los bajos al centro del
+// techo pasando por estos tramos. Cada tramo tiene un número fijo de muestras,
+// así todos los anillos tienen los mismos vértices y la malla es una rejilla.
+const SEGMENTS = [
+  { n: 4, zona: 'bajos' },        // P0 → P1: suelo
+  { n: 2, zona: 'bajos' },        // P1 → P2: hasta la talonera
+  { n: 4, zona: 'costado' },      // P2 → P3: costado inferior
+  { n: 4, zona: 'costadoAlto' },  // P3 → P4: hasta el hombro
+  { n: 3, zona: 'cubierta' },     // P4 → P5: capó / cintura
+  { n: 4, zona: 'ventanilla' },   // P5 → P6: lateral del habitáculo
+  { n: 5, zona: 'techo' },        // P6 → P7: techo / parabrisas
+];
+const HALF = SEGMENTS.reduce((s, g) => s + g.n, 0); // muestras de la media sección (sin P7)
+export const RING = HALF * 2; // vértices por anillo
+const SEG_START = [];
+const SEG_OF = [];
+{
+  let k = 0;
+  SEGMENTS.forEach((g, i) => {
+    SEG_START.push(k);
+    for (let j = 0; j < g.n; j++) SEG_OF[k++] = i;
+  });
+  SEG_OF[HALF] = SEGMENTS.length - 1;
+}
+
+const curveMax = (c) => Math.max(...c.map((p) => p[1]));
+
+/** Puntos de control de la media sección en la estación t. */
+function sectionPoints(base, t) {
+  // Aletas: el hombro sube y sale un poco sobre cada rueda.
+  const L = base.largo;
+  let aleta = 0;
+  for (const te of base.ruedas.ejes) {
+    const d = ((t - te) * L) / (base.ruedas.radio * 1.9);
+    if (Math.abs(d) < 1) aleta = Math.max(aleta, (1 - d * d) ** 2);
+  }
+  const fender = aleta * (base.aletas ?? 0.05);
+  const w = sampleCurve(base.semiAncho, t) + fender * 0.3;
+  const bot = sampleCurve(base.bajos, t);
+  const deck = sampleCurve(base.cubierta, t);
+  const gh = Math.max(0, sampleCurve(base.habitaculo, t));
+  const ghn = Math.min(1, gh / (curveMax(base.habitaculo) * 0.6));
+  const gw = w * 0.8; // base del habitáculo
+  const rw = gw * base.anchoTecho;
+  const crown = 0.035;
+
+  return {
+    w, bot, deck, gh, fender,
+    pts: [
+      [0, bot],
+      [w * 0.82, bot],
+      [w * 0.97, bot + 0.1],
+      [w, bot + (deck - bot) * 0.5 + fender * 0.5],
+      [w * 0.965, deck - 0.035 + fender],
+      [gw, deck + crown],
+      // Sin habitáculo, P6 se queda entre P5 y P7 para que el capó salga liso.
+      [gw * 0.5 + (rw - gw * 0.5) * ghn, deck + crown * 1.25 + gh * 0.94],
+      [0, deck + crown * 1.4 + gh],
+    ],
+  };
+}
+
+/** Muestrea la media sección: devuelve HALF + 1 puntos [x, y]. */
+function sampleHalfSection(pts) {
+  const last = pts.length - 1;
+  const P = (i) => {
+    if (i < 0) return [-pts[-i][0], pts[-i][1]];
+    if (i > last) { const m = pts[2 * last - i]; return [-m[0], m[1]]; }
+    return pts[i];
+  };
+  const out = [];
+  SEGMENTS.forEach((g, i) => {
+    for (let j = 0; j < g.n; j++) out.push(catmull(P(i - 1), P(i), P(i + 1), P(i + 2), j / g.n, [0, 0]));
+  });
+  out.push([0, pts[last][1]]);
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Malla
+// ---------------------------------------------------------------------------
+
+// Materiales de la carrocería (índices de los grupos de la geometría).
+export const MAT = { carroceria: 0, cristal: 1, faro: 2, piloto: 3, plastico: 4 };
+
+/**
+ * Genera la carrocería de una base.
+ *
+ * Devuelve la geometría (con grupos por material), los puntos de control
+ * (como índices de vértice) y la posición de las ruedas. La malla es simétrica
+ * respecto a x = 0: el vértice r de un anillo tiene su gemelo en (RING - r) % RING.
+ */
+export function buildCar(base, { rings = 170 } = {}) {
+  const L = base.largo;
+  const positions = new Float32Array((rings * RING + 2) * 3);
+  const cats = new Uint8Array(rings * RING);
+  const wheelZ = base.ruedas.ejes.map((t) => L / 2 - t * L);
+  const archR = base.ruedas.radio * 1.14;
+  const archY = base.ruedas.radio;
+  const ghMax = curveMax(base.habitaculo);
+
+  // Pendiente del habitáculo en m/m (para detectar parabrisas y luneta).
+  const ghSlope = (t) => {
+    const e = 0.004;
+    return (sampleCurve(base.habitaculo, Math.min(1, t + e)) - sampleCurve(base.habitaculo, Math.max(0, t - e))) / (2 * e * L);
+  };
+  // Zona de techo plano y pilar B (en su primer tercio).
+  let tFlat0 = 1, tFlat1 = 0;
+  for (let t = 0; t <= 1; t += 0.002) {
+    if (sampleCurve(base.habitaculo, t) > ghMax * 0.85) { tFlat0 = Math.min(tFlat0, t); tFlat1 = Math.max(tFlat1, t); }
+  }
+  const tB = tFlat0 + (tFlat1 - tFlat0) * 0.38;
+
+  for (let i = 0; i < rings; i++) {
+    const t = i / (rings - 1);
+    const z = L / 2 - t * L;
+    const sec = sectionPoints(base, t);
+    const half = sampleHalfSection(sec.pts);
+
+    // Morro y zaga redondeados: los primeros y últimos anillos se encogen.
+    const m = Math.min(t, 1 - t);
+    const s = Math.sin(Math.min(1, m / 0.045) * Math.PI / 2) ** 0.5;
+    const cy = (sec.bot + sec.deck) / 2;
+    const slope = Math.abs(ghSlope(t));
+
+    for (let k = 0; k <= HALF; k++) {
+      let [x, y] = half[k];
+      x *= 0.4 + 0.6 * s;
+      y = cy + (y - cy) * (0.6 + 0.4 * s);
+      const seg = SEG_OF[k];
+      let cat = MAT.carroceria;
+
+      // Pasos de rueda.
+      if (seg <= 3) {
+        for (const wz of wheelZ) {
+          const dz = z - wz;
+          if (Math.abs(dz) >= archR) continue;
+          const arcTop = Math.min(archY + Math.sqrt(archR * archR - dz * dz), sec.deck + sec.fender - 0.07);
+          if (y >= arcTop) continue;
+          const wgt = smoothstep(sec.w * 0.5, sec.w * 0.64, x);
+          if (wgt <= 0) continue;
+          y += (arcTop - y) * wgt;
+          if (x < sec.w * 0.9) cat = MAT.plastico; // interior del paso de rueda
+        }
+      }
+
+      if (cat === MAT.carroceria) {
+        const zona = SEGMENTS[seg].zona;
+        if (zona === 'bajos') cat = MAT.plastico;
+        else if (zona === 'ventanilla' && sec.gh > 0.12 && slope < 0.5 && Math.abs(t - tB) > 0.012 && k > SEG_START[5]) cat = MAT.cristal;
+        else if (zona === 'techo' && slope > 0.45 && k > SEG_START[6] && sec.gh > 0.04) cat = MAT.cristal;
+        else if (zona === 'costadoAlto' && t < 0.04 && t > 0.004 && k >= SEG_START[3] + 2) cat = MAT.faro;
+        else if (zona === 'costadoAlto' && t > 0.965 && t < 0.996 && k >= SEG_START[3] + 2) cat = MAT.piloto;
+        else if (zona === 'costado' && t < 0.03 && k > SEG_START[2] + 1) cat = MAT.plastico; // rejilla
+      }
+
+      const o = (i * RING + k) * 3;
+      positions[o] = x; positions[o + 1] = y; positions[o + 2] = z;
+      cats[i * RING + k] = cat;
+      if (k > 0 && k < HALF) {
+        const rl = RING - k; // gemelo izquierdo
+        const ol = (i * RING + rl) * 3;
+        positions[ol] = -x; positions[ol + 1] = y; positions[ol + 2] = z;
+        cats[i * RING + rl] = cat;
+      }
+    }
+  }
+
+  // Tapas de morro y zaga.
+  const frontCenter = rings * RING;
+  const rearCenter = frontCenter + 1;
+  for (const [ci, ring] of [[frontCenter, 0], [rearCenter, rings - 1]]) {
+    let sy = 0;
+    for (let r = 0; r < RING; r++) sy += positions[(ring * RING + r) * 3 + 1];
+    positions[ci * 3] = 0;
+    positions[ci * 3 + 1] = sy / RING;
+    positions[ci * 3 + 2] = ring === 0 ? L / 2 + 0.01 : -L / 2 - 0.01;
+  }
+
+  // Triángulos agrupados por material. El material de cada cuadrilátero es el
+  // del vértice con menor índice de media sección, así ambos lados coinciden.
+  const byMat = Array.from({ length: 5 }, () => []);
+  const halfIdx = (r) => (r <= HALF ? r : RING - r);
+  for (let i = 0; i < rings - 1; i++) {
+    for (let r = 0; r < RING; r++) {
+      const rn = (r + 1) % RING;
+      const a = i * RING + r, b = i * RING + rn, c = (i + 1) * RING + r, d = (i + 1) * RING + rn;
+      const ref = halfIdx(r) < halfIdx(rn) ? a : b;
+      byMat[cats[ref]].push(a, c, b, b, c, d);
+    }
+  }
+  for (let r = 0; r < RING; r++) {
+    const rn = (r + 1) % RING;
+    byMat[MAT.carroceria].push(frontCenter, r, rn);
+    const o = (rings - 1) * RING;
+    byMat[MAT.carroceria].push(rearCenter, o + rn, o + r);
+  }
+  const indices = [];
+  const geometry = new THREE.BufferGeometry();
+  byMat.forEach((list, mat) => {
+    geometry.addGroup(indices.length, list.length, mat);
+    for (const v of list) indices.push(v);
+  });
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+
+  // Puntos de control: índice de vértice en (t, punto de la sección).
+  const vtx = (t, k) => Math.round(t * (rings - 1)) * RING + k;
+  const tCab = (tFlat0 + tFlat1) / 2;
+  let tWs = tFlat0; // parabrisas: donde el habitáculo está a media altura
+  for (let t = tFlat0; t > 0; t -= 0.002) { if (sampleCurve(base.habitaculo, t) < ghMax * 0.5) { tWs = t; break; } }
+  const controlPoints = {
+    central: [
+      { nombre: 'Morro', index: frontCenter },
+      { nombre: 'Capó', index: vtx(0.14, HALF) },
+      { nombre: 'Parabrisas', index: vtx(tWs, HALF) },
+      { nombre: 'Techo', index: vtx(tCab, HALF) },
+      { nombre: 'Luneta / zaga', index: vtx(Math.min(0.9, tFlat1 + 0.12), HALF) },
+      { nombre: 'Trasera', index: rearCenter },
+    ],
+    lateral: [
+      { nombre: 'Aleta delantera', index: vtx(0.12, SEG_START[4]) },
+      { nombre: 'Faro', index: vtx(0.03, SEG_START[3] + 2) },
+      { nombre: 'Puerta', index: vtx(0.48, SEG_START[3]) },
+      { nombre: 'Talonera', index: vtx(0.48, SEG_START[2]) },
+      { nombre: 'Aleta trasera', index: vtx(0.88, SEG_START[4]) },
+      { nombre: 'Piloto', index: vtx(0.97, SEG_START[3] + 2) },
+      { nombre: 'Techo lateral', index: vtx(tCab, SEG_START[6]) },
+    ],
+  };
+
+  const wheels = [];
+  for (const t of base.ruedas.ejes) {
+    const z = L / 2 - t * L;
+    const x = sampleCurve(base.semiAncho, t) - base.ruedas.ancho / 2 - 0.03;
+    wheels.push({ pos: new THREE.Vector3(x, base.ruedas.radio, z), lado: 1 });
+    wheels.push({ pos: new THREE.Vector3(-x, base.ruedas.radio, z), lado: -1 });
+  }
+
+  return { geometry, controlPoints, wheels };
+}
+
+/** Gemelo simétrico de un vértice de anillo. */
+export function mirrorIndex(index) {
+  const ring = Math.floor(index / RING);
+  const r = index % RING;
+  return ring * RING + ((RING - r) % RING);
+}
+
+// ---------------------------------------------------------------------------
+// Ruedas
+// ---------------------------------------------------------------------------
+
+/** Rueda con neumático redondeado y llanta de cinco radios. Eje en X, cara hacia +X. */
+export function buildWheel(radius, width, mats) {
+  const g = new THREE.Group();
+
+  // Neumático: perfil girado alrededor del eje.
+  const rimR = radius * 0.68;
+  const hw = width / 2;
+  const prof = [new THREE.Vector2(rimR, -hw * 0.85)];
+  for (let i = 0; i <= 12; i++) {
+    const a = -Math.PI / 2 + (i / 12) * Math.PI;
+    const bulge = Math.cos(a);
+    prof.push(new THREE.Vector2(rimR + (radius - rimR) * (0.55 + 0.45 * bulge), Math.sin(a) * hw));
+  }
+  prof.push(new THREE.Vector2(rimR, hw * 0.85));
+  const tireGeo = new THREE.LatheGeometry(prof, 56);
+  tireGeo.rotateZ(-Math.PI / 2);
+  const tire = new THREE.Mesh(tireGeo, mats.neumatico);
+  tire.castShadow = true;
+  g.add(tire);
+
+  // Llanta: barril, aro, cubo y radios.
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(rimR, rimR, width * 0.82, 40, 1, true), mats.interior);
+  barrel.rotation.z = Math.PI / 2;
+  g.add(barrel);
+
+  const face = new THREE.Group();
+  const lip = new THREE.Mesh(new THREE.TorusGeometry(rimR - 0.012, 0.014, 8, 48), mats.llanta);
+  lip.rotation.y = Math.PI / 2;
+  face.add(lip);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(rimR * 0.22, rimR * 0.26, 0.05, 20), mats.llanta);
+  hub.rotation.z = Math.PI / 2;
+  face.add(hub);
+  for (let i = 0; i < 5; i++) {
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.035, rimR * 0.8, rimR * 0.2), mats.llanta);
+    spoke.position.y = rimR * 0.5;
+    const holder = new THREE.Group();
+    holder.rotation.x = (i / 5) * Math.PI * 2;
+    holder.add(spoke);
+    face.add(holder);
+  }
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(rimR * 0.8, rimR * 0.8, 0.02, 32), mats.freno);
+  disc.rotation.z = Math.PI / 2;
+  disc.position.x = -0.05;
+  face.add(disc);
+  face.position.x = width * 0.36;
+  g.add(face);
+  return g;
 }

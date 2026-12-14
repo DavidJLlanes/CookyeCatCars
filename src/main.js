@@ -4,7 +4,7 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import GUI from 'lil-gui';
 import { BASES } from './bases.js';
-import { buildCarBody, wheelLayout, controlPointLayout } from './carGeometry.js';
+import { buildCar, buildWheel, mirrorIndex } from './carGeometry.js';
 import { Deformer } from './deformer.js';
 import './style.css';
 
@@ -65,9 +65,19 @@ const bodyMaterial = new THREE.MeshPhysicalMaterial({
   color: params.color, metalness: 0.6, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.05,
   side: THREE.DoubleSide,
 });
+const glassMaterial = new THREE.MeshPhysicalMaterial({ color: '#0d1116', metalness: 0, roughness: 0.04, clearcoat: 1, side: THREE.DoubleSide });
+const headlightMaterial = new THREE.MeshPhysicalMaterial({ color: '#e8eef5', emissive: '#cfe2ff', emissiveIntensity: 0.35, metalness: 0.2, roughness: 0.05, clearcoat: 1, side: THREE.DoubleSide });
+const taillightMaterial = new THREE.MeshPhysicalMaterial({ color: '#7a0008', emissive: '#c8000f', emissiveIntensity: 0.45, roughness: 0.1, clearcoat: 1, side: THREE.DoubleSide });
+const trimMaterial = new THREE.MeshStandardMaterial({ color: '#1c1d20', roughness: 0.65, side: THREE.DoubleSide });
+// En el mismo orden que MAT en carGeometry.js.
+const carMaterials = [bodyMaterial, glassMaterial, headlightMaterial, taillightMaterial, trimMaterial];
+const wheelMaterials = {
+  neumatico: new THREE.MeshStandardMaterial({ color: '#18181a', roughness: 0.92 }),
+  llanta: new THREE.MeshStandardMaterial({ color: '#c9ccd1', metalness: 1, roughness: 0.22 }),
+  interior: new THREE.MeshStandardMaterial({ color: '#2a2b2e', metalness: 0.6, roughness: 0.5, side: THREE.DoubleSide }),
+  freno: new THREE.MeshStandardMaterial({ color: '#55585e', metalness: 0.9, roughness: 0.4 }),
+};
 const wireMaterial = new THREE.MeshBasicMaterial({ color: '#111', wireframe: true, transparent: true, opacity: 0.18 });
-const tireMaterial = new THREE.MeshStandardMaterial({ color: '#1b1b1d', roughness: 0.9 });
-const rimMaterial = new THREE.MeshStandardMaterial({ color: '#c9ccd1', metalness: 1, roughness: 0.25 });
 const handleMaterial = new THREE.MeshBasicMaterial({ color: '#1f7aff', depthTest: false, transparent: true, opacity: 0.85 });
 const handleSelMaterial = new THREE.MeshBasicMaterial({ color: '#ff7a00', depthTest: false });
 const handleMirrorMaterial = new THREE.MeshBasicMaterial({ color: '#ffb366', depthTest: false, transparent: true, opacity: 0.85 });
@@ -81,17 +91,6 @@ scene.add(transform.getHelper());
 transform.addEventListener('dragging-changed', (e) => { orbit.enabled = !e.value; });
 transform.addEventListener('objectChange', onHandleMoved);
 
-function buildWheel(radius, width) {
-  const g = new THREE.Group();
-  const tire = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 40, 1), tireMaterial);
-  tire.rotation.z = Math.PI / 2;
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.62, radius * 0.62, width * 1.02, 24, 1), rimMaterial);
-  rim.rotation.z = Math.PI / 2;
-  tire.castShadow = true;
-  g.add(tire, rim);
-  return g;
-}
-
 function loadBase(key) {
   if (car) {
     transform.detach();
@@ -101,40 +100,30 @@ function loadBase(key) {
   selected = null;
   setInfo(null);
   const base = BASES[key];
-  const geometry = buildCarBody(base);
+  const { geometry, controlPoints, wheels: wheelRest } = buildCar(base);
   const deformer = new Deformer(geometry);
   deformer.radius = params.radio;
 
   const group = new THREE.Group();
-  const body = new THREE.Mesh(geometry, bodyMaterial);
+  const body = new THREE.Mesh(geometry, carMaterials);
   body.castShadow = true;
+  body.receiveShadow = true;
   const wire = new THREE.Mesh(geometry, wireMaterial);
   wire.visible = params.verMalla;
   group.add(body, wire);
 
-  // Puntos de control, colocados sobre el vértice más cercano de la malla.
+  // Puntos de control: cada uno parte de un vértice concreto de la malla.
   const rest = deformer.rest;
-  const snap = (p) => {
-    let best = 0, bestD = Infinity;
-    for (let i = 0; i < rest.length; i += 3) {
-      const d = (rest[i] - p[0]) ** 2 + (rest[i + 1] - p[1]) ** 2 + (rest[i + 2] - p[2]) ** 2;
-      if (d < bestD) { bestD = d; best = i; }
-    }
-    return new THREE.Vector3(rest[best], rest[best + 1], rest[best + 2]);
-  };
-  const layout = controlPointLayout(base);
-  for (const c of layout.central) {
-    const r = snap(c.p);
-    r.x = 0;
-    deformer.addHandle({ nombre: c.nombre, rest: r, central: true });
+  const at = (i) => new THREE.Vector3(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]);
+  for (const c of controlPoints.central) {
+    deformer.addHandle({ nombre: c.nombre, rest: at(c.index), central: true });
   }
-  for (const c of layout.lateral) {
-    const r = snap(c.p);
-    const right = deformer.addHandle({ nombre: `${c.nombre} (dcha.)`, rest: r });
-    deformer.addHandle({ nombre: `${c.nombre} (izda.)`, rest: new THREE.Vector3(-r.x, r.y, r.z), mirrorOf: right });
+  for (const c of controlPoints.lateral) {
+    const right = deformer.addHandle({ nombre: `${c.nombre} (dcha.)`, rest: at(c.index) });
+    deformer.addHandle({ nombre: `${c.nombre} (izda.)`, rest: at(mirrorIndex(c.index)), mirrorOf: right });
   }
 
-  const handleGeo = new THREE.SphereGeometry(0.055, 16, 12);
+  const handleGeo = new THREE.SphereGeometry(0.045, 16, 12);
   const handleMeshes = deformer.handles.map((h) => {
     const m = new THREE.Mesh(handleGeo, handleMaterial);
     m.renderOrder = 10;
@@ -144,8 +133,9 @@ function loadBase(key) {
     return m;
   });
 
-  const wheels = wheelLayout(base).map((w) => {
-    const mesh = buildWheel(base.ruedas.radio, base.ruedas.ancho);
+  const wheels = wheelRest.map((w) => {
+    const mesh = buildWheel(base.ruedas.radio, base.ruedas.ancho, wheelMaterials);
+    if (w.lado < 0) mesh.rotation.y = Math.PI;
     group.add(mesh);
     return { rest: w.pos, mesh };
   });
@@ -282,4 +272,4 @@ renderer.setAnimationLoop(() => {
 });
 
 // Acceso desde la consola del navegador, útil para depurar.
-window.cookyecat = { get car() { return car; }, params, select, applyAll };
+window.cookyecat = { get car() { return car; }, params, select, applyAll, camera, orbit, loadBase };
