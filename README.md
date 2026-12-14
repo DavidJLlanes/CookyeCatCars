@@ -38,13 +38,14 @@ git clone https://github.com/DavidJLlanes/CookyeCatCars.git ~/cookyecatcars
 Para publicar (y cada vez que haya cambios):
 
 ```bash
+DESTINO=/var/www/tu-sitio/cars   # carpeta que sirve tu servidor web
 cd ~/cookyecatcars && git pull && npm ci && npm run build \
-  && sudo mkdir -p /var/www/djl.com.es/cars \
-  && sudo rsync -a --delete dist/ /var/www/djl.com.es/cars/ \
-  && sudo chown -R www-data:www-data /var/www/djl.com.es/cars
+  && sudo mkdir -p $DESTINO \
+  && sudo rsync -a --delete dist/ $DESTINO/ \
+  && sudo chown -R www-data:www-data $DESTINO
 ```
 
-La app usa rutas relativas, así que funciona servida desde `https://djl.com.es/cars/` sin configuración extra en el servidor web.
+La app usa rutas relativas, así que funciona servida desde cualquier subcarpeta (por ejemplo `https://tu-dominio/cars/`) sin configuración extra en el servidor web.
 
 ## Plan
 
