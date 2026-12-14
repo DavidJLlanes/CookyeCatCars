@@ -1,0 +1,8 @@
+html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, sans-serif; }
+#app canvas { display: block; }
+#info {
+  position: fixed; left: 16px; bottom: 16px; max-width: 360px;
+  padding: 10px 14px; border-radius: 8px;
+  background: rgba(20, 22, 26, 0.78); color: #f2f3f5; font-size: 13px; line-height: 1.45;
+  pointer-events: none;
+}
