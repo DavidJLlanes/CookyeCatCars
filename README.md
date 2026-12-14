@@ -53,6 +53,7 @@ src/
     bases/               una base por archivo + index.js (formato documentado ahí)
     bodyGenerator.js     genera la malla simétrica de una base y su marco de medidas
     controlPoints.js     lista declarativa de los puntos de deformación
+    style.js             estilo global «juguete CookyeCat» que transforma las bases al cargarlas
     curves.js            interpolación de perfiles
     wheels.js            neumático y diseños de llanta (RIM_STYLES)
     materials.js         materiales compartidos y acabados de las piezas
@@ -94,6 +95,7 @@ src/
 Cómo ampliar sin tocar el resto:
 
 - **Nueva base**: un archivo en `src/model/bases/` e importarlo en `index.js`.
+- **Cambiar el estilo de todos los coches** (proporciones, ruedas, redondez, colores, ojos de gato): `STYLE` en `src/model/style.js`.
 - **Nueva pieza**: un objeto en cualquier archivo de `src/parts/definitions/` (aparece sola en el panel). Con `ranura` decide a qué sustituye.
 - **Nuevo faro o piloto 3D**: una entrada `lampPart(...)` en `src/parts/definitions/faros.js`.
 - **Nuevo paragolpes**: una entrada `bumper(...)` en `src/parts/definitions/paragolpes.js` (perfil, altura y extras).

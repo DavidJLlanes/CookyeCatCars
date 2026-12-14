@@ -2,6 +2,7 @@
 //
 // Para añadir una base nueva: crea un archivo en esta carpeta con el mismo
 // formato que berlina.js e impórtalo aquí. Nada más tiene que cambiar.
+// Al cargarlas se les aplica el estilo global (../style.js).
 //
 // Cada base se describe con perfiles a lo largo del coche. La coordenada t va
 // de 0 (morro) a 1 (trasera). Cada perfil es una lista de pares [t, valor] en
@@ -33,5 +34,6 @@ import familiar from './familiar.js';
 import coupe from './coupe.js';
 import monovolumen from './monovolumen.js';
 import pickup from './pickup.js';
+import { stylize } from '../style.js';
 
-export const BASES = Object.fromEntries([compacto, berlina, familiar, coupe, deportivo, monovolumen, suv, pickup].map((b) => [b.id, b]));
+export const BASES = Object.fromEntries([compacto, berlina, familiar, coupe, deportivo, monovolumen, suv, pickup].map((b) => [b.id, stylize(b)]));

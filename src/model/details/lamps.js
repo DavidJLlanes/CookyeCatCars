@@ -7,7 +7,8 @@
 //
 // Para añadir un estilo: una entrada en HEADLIGHTS o TAILLIGHTS con su tamaño
 // (ancho y alto en metros, relativos al coche en index.js) y su función
-// draw. Una base lo elige con frontal.faros o trasera.pilotos.
+// draw. Una base lo elige con frontal.faros o trasera.pilotos. Opcional:
+// montaje { dentro, envolver, subir } para colocarlo (ver lampMount).
 
 // --- Ayudas de dibujo ------------------------------------------------------
 
@@ -129,9 +130,74 @@ const TAIL = ['#3d0309', '#160104', '#2a0206'];
 const DRL = ['#d6dce5', '#ffffff'];
 const RED = ['#6e0a12', '#ff2433'];
 
+/** Ojo almendrado (forma de ojo de gato): inner/outer en [u, v]. */
+function almond(g, W, H, [u0, v0], [u1, v1], up, down) {
+  g.beginPath();
+  g.moveTo(u0 * W, v0 * H);
+  g.bezierCurveTo((u0 + 0.25) * W, (v0 - up) * H, (u1 - 0.3) * W, (v1 - up * 0.6) * H, u1 * W, v1 * H);
+  g.bezierCurveTo((u1 - 0.15) * W, (v1 + down) * H, (u0 + 0.3) * W, (v0 + down * 0.9) * H, u0 * W, v0 * H);
+  g.closePath();
+}
+
+/** Almohadilla redondeada (para la huella). */
+function bean(g, x, y, rx, ry, rot = 0) {
+  g.beginPath();
+  g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+}
+
 // --- Faros -------------------------------------------------------------------
 
 export const HEADLIGHTS = {
+  gato: {
+    nombre: 'Ojos de gato',
+    tamano: [0.44, 0.27],
+    montaje: { dentro: 0.32, envolver: 0.18, subir: -0.03 },
+    draw(base, luz, W, H) {
+      const g = base.getContext('2d');
+      const A = [0.04, 0.7], B = [0.97, 0.24];
+      // Párpado: carcasa oscura con borde grueso.
+      almond(g, W, H, A, B, 0.62, 0.5);
+      g.fillStyle = '#101317';
+      g.fill();
+      g.lineWidth = H * 0.07;
+      g.strokeStyle = '#05060a';
+      g.stroke();
+      g.save();
+      almond(g, W, H, A, B, 0.62, 0.5);
+      g.clip();
+      // Iris: degradado verde amarillento, centrado hacia el exterior.
+      const cx = 0.56 * W, cy = 0.48 * H, R = 0.46 * H;
+      const iris = g.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 1.6);
+      iris.addColorStop(0, '#fffbd0');
+      iris.addColorStop(0.45, '#e8f36a');
+      iris.addColorStop(1, '#5d8a1c');
+      g.fillStyle = iris;
+      g.fillRect(0, 0, W, H);
+      // Pupila rasgada vertical.
+      g.fillStyle = '#07080b';
+      bean(g, cx, cy, H * 0.09, H * 0.4);
+      g.fill();
+      // Brillo.
+      g.fillStyle = 'rgba(255,255,255,0.95)';
+      bean(g, cx + H * 0.16, cy - H * 0.18, H * 0.07, H * 0.06);
+      g.fill();
+      g.restore();
+      // Luz: el iris brilla, la pupila no.
+      const l = luz.getContext('2d');
+      l.save();
+      almond(l, W, H, A, B, 0.62, 0.5);
+      l.clip();
+      const gl = l.createRadialGradient(cx, cy, 0, cx, cy, R * 1.5);
+      gl.addColorStop(0, 'rgba(255,255,230,0.95)');
+      gl.addColorStop(1, 'rgba(200,230,120,0.25)');
+      l.fillStyle = gl;
+      l.fillRect(0, 0, W, H);
+      l.fillStyle = '#000';
+      bean(l, cx, cy, H * 0.09, H * 0.4);
+      l.fill();
+      l.restore();
+    },
+  },
   afilado: {
     nombre: 'Afilado',
     tamano: [0.68, 0.22],
@@ -182,6 +248,36 @@ export const HEADLIGHTS = {
 // --- Pilotos ---------------------------------------------------------------
 
 export const TAILLIGHTS = {
+  huella: {
+    nombre: 'Huella de gato',
+    tamano: [0.3, 0.28],
+    montaje: { dentro: 0.3, envolver: 0.2 },
+    draw(base, luz, W, H) {
+      const g = base.getContext('2d');
+      // Carcasa redonda oscura y almohadillas rojas que se iluminan.
+      g.fillStyle = '#1a0205';
+      g.beginPath();
+      g.roundRect(W * 0.03, H * 0.03, W * 0.94, H * 0.94, H * 0.3);
+      g.fill();
+      g.lineWidth = H * 0.05;
+      g.strokeStyle = '#050102';
+      g.stroke();
+      const pads = [[0.5, 0.66, 0.24, 0.2, 0], [0.2, 0.38, 0.09, 0.12, -0.3], [0.4, 0.22, 0.09, 0.12, -0.1], [0.6, 0.22, 0.09, 0.12, 0.1], [0.8, 0.38, 0.09, 0.12, 0.3]];
+      const l = luz.getContext('2d');
+      for (const [u, v, rx, ry, rot] of pads) {
+        g.fillStyle = '#8a0a14';
+        bean(g, u * W, v * H, rx * W, ry * H * 1.1, rot);
+        g.fill();
+        l.save();
+        l.shadowColor = '#ff2433';
+        l.shadowBlur = H * 0.08;
+        l.fillStyle = '#ff2433';
+        bean(l, u * W, v * H, rx * W * 0.92, ry * H, rot);
+        l.fill();
+        l.restore();
+      }
+    },
+  },
   barra: {
     nombre: 'Barra fina',
     tamano: [0.58, 0.16],

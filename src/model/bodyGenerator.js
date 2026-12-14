@@ -102,7 +102,28 @@ export function greenhouseOf(base) {
 }
 
 /** Puntos de control de la media sección en la estación t. */
+/**
+ * Forma de la sección transversal (valores por defecto). Una base o el estilo
+ * global (model/style.js) pueden cambiarlos con `seccion`:
+ * - fondo: ancho del suelo plano (fracción del semiancho).
+ * - esquinaBaja: [x, alto] de la esquina inferior (x en fracción del
+ *   semiancho; alto en fracción del costado, con tope esquinaBajaMax).
+ * - hombro: [x, alto] del hombro bajo la cubierta (igual que esquinaBaja).
+ * - borde: x del borde superior de la cubierta.
+ * - baseHabitaculo: ancho de la base del habitáculo (fracción del semiancho).
+ * - bombeo: cuánto se abomban capó, techo y maletero (m).
+ */
+export const SECCION = {
+  fondo: 0.86,
+  esquinaBaja: [0.975, 0.12], esquinaBajaMax: 0.07,
+  hombro: [0.988, 0.14], hombroMax: 0.075,
+  borde: 0.955,
+  baseHabitaculo: 0.8,
+  bombeo: 0.035,
+};
+
 function sectionPoints(base, t) {
+  const S = { ...SECCION, ...base.seccion };
   // Aletas: el hombro sube y sale un poco sobre cada rueda.
   const L = base.largo;
   let aleta = 0;
@@ -116,20 +137,20 @@ function sectionPoints(base, t) {
   const deck = sampleCurve(base.cubierta, t);
   const gh = Math.max(0, sampleCurve(base.habitaculo, t));
   const ghn = smoothstep(0, curveMax(base.habitaculo) * 0.75, gh);
-  const gw = w * 0.8; // base del habitáculo
+  const gw = w * S.baseHabitaculo; // base del habitáculo
   const rw = gw * base.anchoTecho;
-  const crown = 0.035;
+  const crown = S.bombeo;
   const side = deck - bot;
 
   return {
     w, bot, deck, gh, fender,
     pts: [
       [0, bot],
-      [w * 0.86, bot],
-      [w * 0.975, bot + Math.min(0.07, side * 0.12)],
+      [w * S.fondo, bot],
+      [w * S.esquinaBaja[0], bot + Math.min(S.esquinaBajaMax, side * S.esquinaBaja[1])],
       [w, bot + side * 0.42 + fender * 0.4],
-      [w * 0.988, deck - Math.min(0.075, side * 0.14) + fender],
-      [w * 0.955, deck - 0.018 + fender * 0.75],
+      [w * S.hombro[0], deck - Math.min(S.hombroMax, side * S.hombro[1]) + fender],
+      [w * S.borde, deck - 0.018 + fender * 0.75],
       [gw, deck + crown],
       // Sin habitáculo, P7 se queda entre P6 y P8 para que el capó salga liso.
       [gw * 0.5 + (rw - gw * 0.5) * ghn, deck + crown * 1.25 + gh * 0.94],
@@ -261,10 +282,11 @@ export function buildCar(base, { rings = 260 } = {}) {
           if (Math.abs(dz) >= archR) continue;
           const arcTop = Math.min(archY + Math.sqrt(archR * archR - dz * dz), sec.deck + sec.fender - 0.08);
           if (y >= arcTop) continue;
-          const wgt = smoothstep(sec.w * 0.5, sec.w * 0.64, x);
+          // Comparado con el ancho real en esa estación (fx: esquinas en planta).
+          const wgt = smoothstep(sec.w * fx * 0.5, sec.w * fx * 0.64, x);
           if (wgt <= 0) continue;
           y += (arcTop - y) * wgt;
-          if (x < sec.w * 0.9) arch = true; // interior del paso de rueda
+          if (x < sec.w * fx * 0.9) arch = true; // interior del paso de rueda
         }
       }
       setVertex(i, k, x, y, z);
@@ -477,8 +499,11 @@ export function mirrorIndex(index) {
  * frontal o de la zaga. Devuelve { punto, normal, w }: un punto sobre el plano
  * del frontal, hacia dónde mira la unidad y el semiancho útil del frontal.
  * Lo usan los parches de details/index.js y las piezas de faros y pilotos.
+ * Opciones (las da cada estilo de lamps.js): dentro, cuánto se mete hacia el
+ * centro (fracción del ancho de la unidad); envolver, cuánto mira hacia el
+ * lado (0 = de frente); subir, desplazamiento vertical (m).
  */
-export function lampMount(base, frame, cual, [ancho, alto]) {
+export function lampMount(base, frame, cual, [ancho, alto], { dentro = 0, envolver = 0.5, subir = 0 } = {}) {
   const front = cual === 'faros';
   const t = front ? 0.01 : 0.99;
   const bot = frame.bajos(t);
@@ -486,11 +511,11 @@ export function lampMount(base, frame, cual, [ancho, alto]) {
   const w = frame.semiAncho(front ? 0.03 : 0.97) * 0.86;
   const zFront = frame.zAt(front ? 0 : 1);
   const cfg = front ? frontalOf(base) : traseraOf(base);
-  const y = deck - alto * 0.5 - (front ? 0.015 : 0.04) + (front ? cfg.farosAltura : cfg.pilotosAltura);
+  const y = deck - alto * 0.5 - (front ? 0.015 : 0.04) + (front ? cfg.farosAltura : cfg.pilotosAltura) + subir;
   const z = zFront + (front ? -1 : 1) * cfg.inclinacion * Math.max(0, y - bot);
   return {
-    punto: new THREE.Vector3(w * 0.98 - ancho * 0.42, y, z),
-    normal: new THREE.Vector3(0.5, front ? 0.3 : 0.25, front ? 1 : -1).normalize(),
+    punto: new THREE.Vector3(w * 0.98 - ancho * (0.42 + dentro), y, z),
+    normal: new THREE.Vector3(envolver, front ? 0.3 : 0.25, front ? 1 : -1).normalize(),
     w,
     inclinacion: cfg.inclinacion,
   };
@@ -507,7 +532,7 @@ export function carFrame(base) {
     largo: L,
     zAt: (t) => L / 2 - t * L,
     semiAncho: (t) => sampleCurve(base.semiAncho, t),
-    semiAnchoTecho: (t) => sampleCurve(base.semiAncho, t) * 0.8 * base.anchoTecho,
+    semiAnchoTecho: (t) => sampleCurve(base.semiAncho, t) * (base.seccion?.baseHabitaculo ?? SECCION.baseHabitaculo) * base.anchoTecho,
     bajos: (t) => sampleCurve(base.bajos, t),
     cubierta: (t) => sampleCurve(base.cubierta, t),
     techo: (t) => sampleCurve(base.cubierta, t) + Math.max(0, sampleCurve(base.habitaculo, t)),
@@ -564,7 +589,7 @@ export function carFrame(base) {
     radioRueda: base.ruedas.radio,
     anchoRueda: base.ruedas.ancho,
     /** Montaje de faros o pilotos: ver lampMount. */
-    montajeLuz: (cual, tamano) => lampMount(base, frame, cual, tamano),
+    montajeLuz: (cual, tamano, opts) => lampMount(base, frame, cual, tamano, opts),
   };
   return frame;
 }

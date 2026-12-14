@@ -89,6 +89,29 @@ export const RIM_STYLES = {
       return g;
     },
   },
+  juguete: {
+    nombre: 'Juguete (huella)',
+    build: (r, m) => {
+      // Plato abombado con cinco "dedos" hundidos y un tapacubos gordo.
+      const g = new THREE.Group();
+      const dishGeo = new THREE.SphereGeometry(r * 2.2, 48, 12, 0, Math.PI * 2, 0, 0.45);
+      dishGeo.rotateZ(-Math.PI / 2);
+      dishGeo.translate(-r * 2.2 * Math.cos(0.45) - 0.005, 0, 0);
+      g.add(new THREE.Mesh(dishGeo, m.llanta));
+      g.add(spokeRing(5, () => {
+        const hole = new THREE.Mesh(new THREE.SphereGeometry(r * 0.17, 20, 12), m.interior);
+        hole.scale.set(0.35, 1, 1);
+        hole.position.set(r * 0.13, r * 0.6, 0);
+        return hole;
+      }));
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(r * 0.3, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), m.cromo);
+      cap.rotation.z = -Math.PI / 2;
+      cap.scale.set(1, 0.6, 1);
+      cap.position.x = r * 0.19;
+      g.add(cap);
+      return g;
+    },
+  },
   acero: {
     nombre: 'Acero',
     build: (r, m) => {

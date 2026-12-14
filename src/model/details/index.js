@@ -47,7 +47,7 @@ export const DETAILS = {
     const [ancho, alto] = [style.tamano[0] * k, style.tamano[1]];
     // En la esquina superior del frontal, justo bajo el borde del capó, y
     // proyectado en diagonal para que envuelva hacia la aleta.
-    const M = lampMount(base, frame, 'faros', [ancho, alto]);
+    const M = lampMount(base, frame, 'faros', [ancho, alto], style.montaje);
     const out = [];
     for (const s of [1, -1]) {
       const n = M.normal.clone().setX(M.normal.x * s);
@@ -99,7 +99,7 @@ export const DETAILS = {
     const R = face(base, frame, 0.99);
     const k = R.w / 0.75;
     const [ancho, alto] = [style.tamano[0] * k, style.tamano[1]];
-    const M = lampMount(base, frame, 'pilotos', [ancho, alto]);
+    const M = lampMount(base, frame, 'pilotos', [ancho, alto], style.montaje);
     const { y, z } = M.punto;
     const out = [];
     for (const s of [1, -1]) {
