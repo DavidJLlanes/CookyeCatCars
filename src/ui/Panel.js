@@ -5,6 +5,8 @@ import { PAINT_FINISHES, PALETTE, GLASS_TINTS, TRIM_OPTIONS, LIGHT_TINTS } from 
 import { ENVIRONMENTS } from '../core/environments.js';
 import { VIEWS } from '../core/Viewport.js';
 import { TOOLS } from '../editor/SculptBrush.js';
+import { DECALS } from '../decals/catalog.js';
+import { shrinkImage } from '../decals/textures.js';
 import { PARTS } from '../parts/catalog.js';
 import { capture } from '../render/capture.js';
 import { serialize } from '../io/designStore.js';
@@ -36,6 +38,8 @@ export class Panel {
     this.buildView();
     this.buildParts();
     this.buildSelectedPart();
+    this.buildDecals();
+    this.buildSelectedDecal();
     this.buildDesign();
     this.buildRender();
   }
@@ -204,6 +208,85 @@ export class Panel {
       cAcabado.updateDisplay();
       cModo.updateDisplay();
       f.title(`Pieza: ${current.def.nombre}`);
+      f.show();
+    });
+  }
+
+  buildDecals() {
+    const { app } = this;
+    const f = this.gui.addFolder('Vinilos');
+    const state = { vinilo: DECALS[0].id };
+    const selectDecal = (inst) => {
+      const prov = app.selection.providers.find((p) => p.kind === 'decal');
+      if (inst?.meshes[0]) app.selection.select(prov, inst.meshes[0]);
+    };
+    f.add(state, 'vinilo', Object.fromEntries(DECALS.filter((d) => d.id !== 'imagen').map((d) => [d.nombre, d.id]))).name('Vinilo');
+    f.add({ add: () => selectDecal(app.decals.add(state.vinilo)) }, 'add').name('➕ Añadir vinilo');
+    f.add({ upload: () => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/*';
+      input.onchange = async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        try {
+          const { url, aspecto } = await shrinkImage(file).then((r) => ({ url: r.url, aspecto: r.aspect }));
+          const inst = app.decals.add('imagen', { imagen: url, aspecto });
+          selectDecal(inst);
+          app.decals.startPlacing(inst);
+        } catch {
+          toast('No se pudo leer la imagen');
+        }
+      };
+      input.click();
+    } }, 'upload').name('🖼 Subir imagen propia');
+    f.add({ clear: () => app.decals.clear() }, 'clear').name('Quitar todos los vinilos');
+    app.events.on('decal:placed', (inst) => selectDecal(inst));
+    f.close();
+  }
+
+  buildSelectedDecal() {
+    const { app } = this;
+    const f = this.gui.addFolder('Vinilo seleccionado');
+    let current = null;
+    const st = { color: '#ffffff', color2: '#000000', texto: '', ancho: 1, alto: 1, giro: 0, opacidad: 1, simetrico: false };
+    const apply = (texture) => {
+      if (!current) return;
+      Object.assign(current, { color: st.color, color2: st.color2, texto: st.texto, giro: st.giro, opacidad: st.opacidad, simetrico: st.simetrico });
+      current.tamano = [st.ancho, st.alto];
+      app.decals.update(current, { texture });
+    };
+    const c = {
+      color: f.addColor(st, 'color').name('Color').onChange(() => apply(true)),
+      color2: f.addColor(st, 'color2').name('Color 2').onChange(() => apply(true)),
+      texto: f.add(st, 'texto').name('Texto / número').onFinishChange(() => apply(true)),
+      ancho: f.add(st, 'ancho', 0.05, 3, 0.01).name('Ancho (m)').onChange(() => apply(false)),
+      alto: f.add(st, 'alto', 0.02, 2, 0.01).name('Alto (m)').onChange(() => apply(false)),
+      giro: f.add(st, 'giro', -180, 180, 1).name('Giro (°)').onChange(() => apply(false)),
+      opacidad: f.add(st, 'opacidad', 0.1, 1, 0.05).name('Opacidad').onChange(() => apply(false)),
+      simetrico: f.add(st, 'simetrico').name('En los dos lados').onChange(() => apply(false)),
+    };
+    f.add({ place: () => current && app.decals.startPlacing(current) }, 'place').name('📍 Recolocar con un clic');
+    f.add({ del: () => current && app.decals.remove(current) }, 'del').name('🗑 Eliminar');
+    f.hide();
+
+    app.events.on('selection:changed', ({ kind, object }) => {
+      current = kind === 'decal' ? object.userData.decal : null;
+      if (!current) { f.hide(); return; }
+      const p = current.def.proyeccion;
+      Object.assign(st, {
+        color: current.color, color2: current.color2, texto: current.texto,
+        ancho: current.tamano[0], alto: current.tamano[1], giro: current.giro,
+        opacidad: current.opacidad, simetrico: current.simetrico,
+      });
+      c.texto.show(['texto', 'dorsal'].includes(current.def.dibujo));
+      c.color.show(current.def.dibujo !== 'imagen');
+      c.color2.show(current.def.dibujo !== 'imagen');
+      c.ancho.show(p !== 'franjaLado');
+      c.alto.show(p !== 'franjaTop' && current.def.dibujo !== 'imagen');
+      c.simetrico.show(p !== 'franjaTop');
+      Object.values(c).forEach((ctl) => ctl.updateDisplay());
+      f.title(`Vinilo: ${current.def.nombre}`);
       f.show();
     });
   }

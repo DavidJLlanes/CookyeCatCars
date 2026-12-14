@@ -18,6 +18,7 @@ export function serialize(app) {
     deformacion: app.car.deformer.handles.map((h) => h.offset.toArray()),
     escultura: packSculpt(app.car.deformer.sculpt),
     piezas: app.parts.toJSON(),
+    vinilos: app.decals.toJSON(),
   };
 }
 
@@ -36,6 +37,7 @@ export function deserialize(app, data, bases) {
   (data.deformacion ?? []).forEach((o, i) => handles[i]?.offset.fromArray(o));
   unpackSculpt(data.escultura, app.car.deformer.sculpt);
   app.parts.fromJSON(data.piezas);
+  app.decals.fromJSON(data.vinilos);
   app.updateCar();
   return true;
 }

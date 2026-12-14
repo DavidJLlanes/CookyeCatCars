@@ -20,6 +20,7 @@ Diseñador de coches 3D en el navegador. Partes de una base (berlina, deportivo 
 - En **Imagen y render**:
   - **Captura rápida**: PNG a doble resolución del visor.
   - **Render final**: path tracing con calidad (muestras) y resolución a elegir, con barra de progreso y descarga en PNG.
+- **Vinilos**: franjas racing y laterales, dorsal con número, texto, llamas, bandera a cuadros, rayo, estrella, logo CookyeCat o una imagen propia. Se proyectan solo sobre la pintura y siguen la deformación. Al seleccionar uno se ajustan colores, texto, tamaño, giro, opacidad y si va en los dos lados, o se recoloca con un clic.
 - **Pincel de escultura** (tecla **B**): arrastra sobre la carrocería para tirar, empujar, suavizar o aplanar, con simetría. **[** y **]** cambian el tamaño.
 - **Deshacer / Rehacer**: **Ctrl+Z** y **Ctrl+Y** (o Ctrl+Mayús+Z).
 - **Vistas**: teclas **1** a **6** (3/4, frontal, lateral, trasera, 3/4 trasera y cenital).
@@ -59,6 +60,10 @@ src/
     definitions/         piezas por categoría: aero, carrocería, techo, luces
     shapes.js            ayudas geométricas para piezas
     PartsManager.js      piezas colocadas, anclaje, simetría y guardado
+  decals/
+    catalog.js           catálogo de vinilos (formato documentado ahí)
+    textures.js          dibujos de los vinilos (canvas)
+    DecalManager.js      proyección, anclaje, simetría y guardado
   ui/                    panel (lil-gui), ayuda, avisos y ventana del render
   io/
     designStore.js       formato JSON del diseño y autoguardado
@@ -82,6 +87,7 @@ Cómo ampliar sin tocar el resto:
 - **Nuevo tipo de pintura, color, tintado, moldura o faro**: una entrada en `src/model/paints.js`.
 - **Nuevo entorno de luz**: una entrada en `src/core/environments.js`.
 - **Nueva herramienta del editor**: registrar un proveedor en `Selection` y escuchar los eventos de `EventBus`.
+- **Nuevo vinilo**: una entrada en `src/decals/catalog.js` (y su dibujo en `textures.js` si es nuevo).
 - **Nuevo formato de exportación**: un módulo en `src/io/` y un botón en `buildDesign` de `src/ui/Panel.js`.
 
 Nota: `three-gpu-pathtracer` está fijado en la 0.0.28, la última versión con el path tracer para WebGL (las siguientes solo funcionan con WebGPU).
@@ -115,3 +121,4 @@ La app usa rutas relativas, así que funciona servida desde cualquier subcarpeta
 3. ✅ Ocho bases (compacto, berlina, familiar, coupé, deportivo, monovolumen, SUV y pickup), pinturas, colores, detalles y entornos.
 4. ✅ Guardar, compartir y render final: Mis diseños, enlace para compartir, JSON, GLB, STL, captura y path tracing.
 5. ✅ Edición avanzada: pincel de escultura con simetría, deshacer/rehacer y vistas de cámara.
+6. ✅ Vinilos y decoración: catálogo de vinilos, imagen propia y ajustes por vinilo.

@@ -9,7 +9,7 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js';
 //     priority: número (mayor = se elige antes si hay varios bajo el ratón),
 //     objects(): Object3D[]            objetos que se pueden pinchar
 //     resolve?(hitObject): Object3D    objeto a seleccionar a partir del pinchado
-//     modes: ['translate', 'rotate', 'scale']
+//     modes: ['translate', 'rotate', 'scale']   (vacío = sin gizmo)
 //     onChange(object)                  llamado mientras se arrastra el gizmo
 //     onSelect?(object | null)          llamado al seleccionar/deseleccionar
 //   }
@@ -83,9 +83,13 @@ export class Selection {
       this.gizmo.detach();
     } else {
       this.current = { provider, object };
-      if (!provider.modes.includes(this.mode)) this.mode = provider.modes[0];
-      this.gizmo.setMode(this.mode);
-      this.gizmo.attach(object);
+      if (provider.modes.length) {
+        if (!provider.modes.includes(this.mode)) this.mode = provider.modes[0];
+        this.gizmo.setMode(this.mode);
+        this.gizmo.attach(object);
+      } else {
+        this.gizmo.detach(); // sin gizmo (p. ej. vinilos: se ajustan desde el panel)
+      }
       provider.onSelect?.(object);
     }
     this.events.emit('selection:changed', this.current ? { kind: provider.kind, object } : { kind: null });

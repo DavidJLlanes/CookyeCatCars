@@ -8,7 +8,7 @@ import { download, slug } from './files.js';
 function exportables(app) {
   const wireVisible = app.car.wire.visible;
   app.car.wire.visible = false;
-  return { objects: [app.car.group, app.parts.group], restore: () => { app.car.wire.visible = wireVisible; } };
+  return { objects: [app.car.group, app.parts.group, app.decals.group], restore: () => { app.car.wire.visible = wireVisible; } };
 }
 
 export async function exportGLB(app) {

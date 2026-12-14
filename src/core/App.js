@@ -13,6 +13,7 @@ import { readSharedDesign } from '../io/share.js';
 import { FinalRender } from '../render/FinalRender.js';
 import { History } from '../editor/History.js';
 import { SculptBrush } from '../editor/SculptBrush.js';
+import { DecalManager } from '../decals/DecalManager.js';
 
 // Aplicación: crea los módulos y los conecta.
 //
@@ -20,6 +21,7 @@ import { SculptBrush } from '../editor/SculptBrush.js';
 //   model/    bases, generador de carrocería, ruedas y materiales
 //   editor/   deformación, puntos de control y selección
 //   parts/    catálogo y gestión de piezas añadidas
+//   decals/   vinilos proyectados sobre la pintura
 //   ui/       panel e indicaciones
 //   io/       guardar y cargar diseños
 //   render/   capturas (y, más adelante, render final)
@@ -57,6 +59,7 @@ export class App {
     this.controlPoints = new ControlPoints(this);
     this.parts = new PartsManager(this);
     this.brush = new SculptBrush(this);
+    this.decals = new DecalManager(this);
     this.finalRender = new FinalRender(this);
     this.car = null;
 
@@ -100,7 +103,10 @@ export class App {
       this.viewport.scene.remove(this.car.group);
       this.car.dispose();
     }
-    if (!keepParts) this.parts.clear();
+    if (!keepParts) {
+      this.parts.clear();
+      this.decals.clear();
+    }
     this.design.base = id;
     this.car = new CarModel(BASES[id], this.materials, { radius: this.design.radio, rimStyle: this.design.llantas });
     this.car.wire.visible = this.design.verMalla;
