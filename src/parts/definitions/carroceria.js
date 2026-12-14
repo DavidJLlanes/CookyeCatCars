@@ -25,12 +25,23 @@ export default [
     construir: (f, m) => {
       const g = new THREE.Group();
       const w = f.semiAncho(0.17) * 0.55;
-      const body = pintable(extrudeAlong([[-w / 2, 0], [w / 2, 0], [w / 2 - 0.03, 0.07], [-w / 2 + 0.03, 0.07]], 0.5, m.base));
+      // Cuerpo hueco (perfil en ∩): la boca tiene profundidad de verdad.
+      const t = 0.022;
+      const body = pintable(extrudeAlong([
+        [-w / 2, -0.02], [-w / 2 + t, -0.02], [-w / 2 + t + 0.02, 0.085 - t], [w / 2 - t - 0.02, 0.085 - t],
+        [w / 2 - t, -0.02], [w / 2, -0.02], [w / 2 - 0.035, 0.085], [-w / 2 + 0.035, 0.085],
+      ], 0.5, m.base, { bevel: 0.008 }));
       body.position.z = -0.05;
       g.add(body);
-      const mouth = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.09, 0.05), m.plastico);
-      mouth.position.set(0, 0.035, 0.205);
-      g.add(mouth);
+      // Fondo oscuro hundido 12 cm dentro de la boca, con lamas.
+      const inner = new THREE.Mesh(new THREE.BoxGeometry(w - 2 * t - 0.03, 0.085 - t, 0.36), m.plastico);
+      inner.position.set(0, (0.085 - t) / 2 - 0.02, -0.11);
+      g.add(inner);
+      for (let i = 0; i < 3; i++) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.06, 0.1), m.negroBrillo);
+        fin.position.set((i - 1) * (w - 0.1) / 3, 0.02, 0.13);
+        g.add(fin);
+      }
       return g;
     },
   },
@@ -64,11 +75,11 @@ export default [
     },
     construir: (f, m) => {
       const g = new THREE.Group();
-      const frame = pintable(roundedBox(0.03, 0.16, 0.26, 0.012, m.base));
+      const frame = pintable(roundedBox(0.05, 0.17, 0.28, 0.018, m.base));
       g.add(frame);
       const s = slats(0.22, 0.12, 4, m.plastico);
       s.rotation.y = Math.PI / 2;
-      s.position.x = 0.012;
+      s.position.x = 0.026;
       g.add(s);
       return g;
     },
@@ -82,11 +93,11 @@ export default [
     anclaje: (f) => ({ origen: V(f.semiAncho(0.12) * 0.45, 5, f.zAt(0.12)), direccion: V(0, -1, 0) }),
     construir: (f, m) => {
       const g = new THREE.Group();
-      const frame = pintable(roundedBox(0.22, 0.02, 0.2, 0.008, m.base));
+      const frame = pintable(roundedBox(0.24, 0.04, 0.22, 0.014, m.base));
       g.add(frame);
       for (let i = 0; i < 5; i++) {
-        const s = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.012, 0.018), m.plastico);
-        s.position.set(0, 0.01, -0.08 + i * 0.04);
+        const s = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.014, 0.03), m.plastico);
+        s.position.set(0, 0.025, -0.08 + i * 0.04);
         s.rotation.x = 0.5;
         g.add(s);
       }

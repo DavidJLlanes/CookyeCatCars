@@ -37,7 +37,10 @@ export function deserialize(app, data, bases) {
   if (!bases[ajustes.base]) return false;
   // Diseños anteriores al estudio nuevo: el entorno por defecto era el claro.
   if (!data.malla && ajustes.entorno === 'estudioClaro') ajustes.entorno = DEFAULT_ENVIRONMENT;
-  Object.assign(app.design, ajustes);
+  // Lo que el diseño no trae (opciones añadidas después) vuelve a su valor
+  // por defecto; los ajustes de la interfaz se conservan.
+  const keepUI = Object.fromEntries(UI_ONLY.map((k) => [k, app.design[k]]));
+  Object.assign(app.design, app.defaults ?? {}, keepUI, ajustes);
   app.loadBase(app.design.base, { keepParts: false });
   const handles = app.car.deformer.handles;
   (data.deformacion ?? []).forEach((o, i) => handles[i]?.offset.fromArray(o));

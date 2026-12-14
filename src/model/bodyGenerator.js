@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { sampleCurve, smoothstep, catmull } from './curves.js';
+import { CONTROL_POINTS } from './controlPoints.js';
 
 // Generador de carrocerías: convierte la descripción de una base
 // (src/model/bases/) en una malla simétrica con grupos de material.
@@ -39,6 +40,9 @@ const SEG_OF = [];
 }
 // Primer vértice de cada tramo, por nombre de su punto inicial.
 const K = { suelo: SEG_START[0], bajo: SEG_START[1], talonera: SEG_START[2], costado: SEG_START[3], caracter: SEG_START[4], hombro: SEG_START[5], cintura: SEG_START[6], techo: SEG_START[7] };
+
+// Alturas de la sección por nombre (para los puntos de control).
+const LINEAS = { suelo: 0, bajo: K.bajo, talonera: K.talonera, costado: K.costado, caracter: K.caracter, hombro: K.hombro, cintura: K.cintura, techo: K.techo };
 
 export const curveMax = (c) => Math.max(...c.map((p) => p[1]));
 
@@ -399,28 +403,15 @@ export function buildCar(base, { rings = 260 } = {}) {
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
 
-  // Puntos de control: índice de vértice en (t, punto de la sección).
-  const vtx = (t, k) => ringAt(t) * RING + k;
-  const tCab = (tFlat0 + tFlat1) / 2;
-  const controlPoints = {
-    central: [
-      { nombre: 'Morro', index: frontCenter },
-      { nombre: 'Capó', index: vtx(0.14, HALF) },
-      { nombre: 'Parabrisas', index: vtx(tWs, HALF) },
-      { nombre: 'Techo', index: vtx(tCab, HALF) },
-      { nombre: 'Luneta / zaga', index: vtx(Math.min(0.9, tFlat1 + 0.12), HALF) },
-      { nombre: 'Trasera', index: rearCenter },
-    ],
-    lateral: [
-      { nombre: 'Aleta delantera', index: vtx(0.12, K.hombro) },
-      { nombre: 'Faro', index: vtx(0.03, K.caracter - 1) },
-      { nombre: 'Puerta', index: vtx(0.48, K.costado) },
-      { nombre: 'Talonera', index: vtx(0.48, K.talonera) },
-      { nombre: 'Aleta trasera', index: vtx(0.88, K.hombro) },
-      { nombre: 'Piloto', index: vtx(0.97, K.caracter - 1) },
-      { nombre: 'Techo lateral', index: vtx(tCab, K.techo) },
-    ],
-  };
+  // Puntos de control (catálogo en controlPoints.js): índice de vértice.
+  const vtx = (t, k) => ringAt(Math.min(1, Math.max(0, t))) * RING + k;
+  const g = { tWs, tCab: (tFlat0 + tFlat1) / 2, tFlat0, tFlat1, ejes: base.ruedas.ejes };
+  const controlPoints = CONTROL_POINTS.map((c) => {
+    if (c.punta) return { nombre: c.nombre, central: true, index: c.punta === 'morro' ? frontCenter : rearCenter };
+    const k0 = c.linea === 'arriba' ? HALF : LINEAS[c.linea];
+    const k = c.central ? k0 : Math.min(HALF - 1, Math.max(1, k0 + (c.ajuste ?? 0)));
+    return { nombre: c.nombre, central: !!c.central, index: vtx(c.t(g), k) };
+  });
 
   const wheels = [];
   for (const t of base.ruedas.ejes) {
@@ -480,6 +471,31 @@ export function mirrorIndex(index) {
  * Marco de referencia de una base: medidas útiles para colocar piezas sin
  * conocer la malla (posición a lo largo, ancho, alturas…). t va de 0 (morro) a 1.
  */
+/**
+ * Dónde va el faro (cual = 'faros') o el piloto ('pilotos') del lado derecho
+ * (x > 0) para una unidad de tamaño [ancho, alto]: en la esquina superior del
+ * frontal o de la zaga. Devuelve { punto, normal, w }: un punto sobre el plano
+ * del frontal, hacia dónde mira la unidad y el semiancho útil del frontal.
+ * Lo usan los parches de details/index.js y las piezas de faros y pilotos.
+ */
+export function lampMount(base, frame, cual, [ancho, alto]) {
+  const front = cual === 'faros';
+  const t = front ? 0.01 : 0.99;
+  const bot = frame.bajos(t);
+  const deck = frame.cubierta(t);
+  const w = frame.semiAncho(front ? 0.03 : 0.97) * 0.86;
+  const zFront = frame.zAt(front ? 0 : 1);
+  const cfg = front ? frontalOf(base) : traseraOf(base);
+  const y = deck - alto * 0.5 - (front ? 0.015 : 0.04) + (front ? cfg.farosAltura : cfg.pilotosAltura);
+  const z = zFront + (front ? -1 : 1) * cfg.inclinacion * Math.max(0, y - bot);
+  return {
+    punto: new THREE.Vector3(w * 0.98 - ancho * 0.42, y, z),
+    normal: new THREE.Vector3(0.5, front ? 0.3 : 0.25, front ? 1 : -1).normalize(),
+    w,
+    inclinacion: cfg.inclinacion,
+  };
+}
+
 export function carFrame(base) {
   const L = base.largo;
   const ghMax = curveMax(base.habitaculo);
@@ -487,7 +503,7 @@ export function carFrame(base) {
   for (let t = 0; t <= 1; t += 0.002) {
     if (sampleCurve(base.habitaculo, t) > ghMax * 0.85) { tRoof0 = Math.min(tRoof0, t); tRoof1 = Math.max(tRoof1, t); }
   }
-  return {
+  const frame = {
     largo: L,
     zAt: (t) => L / 2 - t * L,
     semiAncho: (t) => sampleCurve(base.semiAncho, t),
@@ -498,7 +514,40 @@ export function carFrame(base) {
     techoDesde: tRoof0,
     techoHasta: tRoof1,
     ejes: base.ruedas.ejes,
+    /**
+     * Semiancho real en planta en la estación t: igual que semiAncho, pero con
+     * las esquinas redondeadas de morro y zaga (sirve para seguir el contorno).
+     */
+    planta: (t) => {
+      const d = Math.min(t, 1 - t) * L;
+      const q = Math.min(1, d / (base.radioPlanta ?? 0.38));
+      return sampleCurve(base.semiAncho, t) * (0.72 + 0.28 * Math.sqrt(1 - (1 - q) ** 2));
+    },
+    /**
+     * Semiancho real de la carrocería sin deformar en la estación t y a la
+     * altura y (incluye las esquinas redondeadas y el redondeo inferior).
+     * Sirve para que faldones y piezas bajas se pongan pegados a la chapa.
+     */
+    contorno: (t, y) => {
+      const sec = sectionPoints(base, t);
+      const half = sampleHalfSection(sec.pts);
+      const d = Math.min(t, 1 - t) * L;
+      const circ = (q) => Math.sqrt(1 - (1 - Math.min(1, q)) ** 2);
+      const fx = 0.72 + 0.28 * circ(d / (base.radioPlanta ?? 0.38));
+      const fy = 0.9 + 0.1 * circ(d / 0.07);
+      const cy = (sec.bot + sec.deck) / 2;
+      const pts = half.map(([x, yy]) => [x * fx, cy + (yy - cy) * fy]);
+      const yq = Math.max(y, pts[0][1] + 0.005);
+      for (let k = 0; k < pts.length - 1; k++) {
+        const [xa, ya] = pts[k], [xb, yb] = pts[k + 1];
+        if ((ya - yq) * (yb - yq) <= 0 && ya !== yb) return xa + ((yq - ya) / (yb - ya)) * (xb - xa);
+      }
+      return sec.w * fx;
+    },
     radioRueda: base.ruedas.radio,
     anchoRueda: base.ruedas.ancho,
+    /** Montaje de faros o pilotos: ver lampMount. */
+    montajeLuz: (cual, tamano) => lampMount(base, frame, cual, tamano),
   };
+  return frame;
 }

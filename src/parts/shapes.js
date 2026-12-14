@@ -78,3 +78,101 @@ export function slats(w, h, count, material) {
   }
   return g;
 }
+
+/**
+ * Barre un perfil a lo largo de un camino horizontal (en planta). Sirve para
+ * piezas que siguen el contorno del coche, como faldones o paragolpes.
+ * path: puntos [x, z]; profile: puntos [fuera, arriba] (cerrado), donde
+ * «fuera» es la distancia hacia el exterior del coche respecto al camino.
+ * center: [x, z] de un punto interior, para saber qué lado es «fuera».
+ */
+export function sweepPlan(path, profile, material, center = [0, 0]) {
+  const pos = [];
+  const n = path.length, m = profile.length;
+  for (let i = 0; i < n; i++) {
+    const a = path[Math.max(0, i - 1)], b = path[Math.min(n - 1, i + 1)];
+    let nx = b[1] - a[1], nz = -(b[0] - a[0]);
+    const len = Math.hypot(nx, nz) || 1;
+    nx /= len; nz /= len;
+    if (nx * (path[i][0] - center[0]) + nz * (path[i][1] - center[1]) < 0) { nx = -nx; nz = -nz; }
+    for (const [o, h] of profile) pos.push(path[i][0] + nx * o, h, path[i][1] + nz * o);
+  }
+  const idx = [];
+  for (let i = 0; i < n - 1; i++) {
+    for (let j = 0; j < m; j++) {
+      const a = i * m + j, b = i * m + ((j + 1) % m), c = a + m, d = b + m;
+      idx.push(a, b, c, b, d, c);
+    }
+  }
+  // Tapas en los dos extremos (abanico desde el primer punto del perfil).
+  for (let j = 1; j < m - 1; j++) {
+    idx.push(0, j + 1, j);
+    const e = (n - 1) * m;
+    idx.push(e, e + j, e + j + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.castShadow = true;
+  return mesh;
+}
+
+/**
+ * Contorno en planta del morro (lado = 1) o de la zaga (lado = -1), pegado a
+ * la chapa a la altura «altura» (por defecto, justo sobre los bajos). Llega
+ * hacia el centro una distancia «hasta» (0..1 del largo), sin pasar nunca del
+ * paso de rueda. Coordenadas relativas al centro del extremo
+ * (x = 0, z = zAt(0) o zAt(1)).
+ */
+export function noseOutline(frame, { lado = 1, hasta = 0.14, pasos = 24, altura } = {}) {
+  const t0 = lado > 0 ? 0 : 1;
+  const z0 = frame.zAt(t0);
+  const eje = frame.ejes[lado > 0 ? 0 : 1];
+  const libre = Math.abs(eje - t0) - (frame.radioRueda * 1.25) / frame.largo;
+  const tope = Math.max(0.02, Math.min(hasta, libre));
+  const ancho = (t) => frame.contorno(t, altura ?? frame.bajos(t) + 0.05);
+  const side = [];
+  for (let i = pasos; i >= 1; i--) {
+    const t = lado > 0 ? (tope * i) / pasos : 1 - (tope * i) / pasos;
+    side.push([ancho(t), frame.zAt(t) - z0]);
+  }
+  const w0 = ancho(lado > 0 ? 0.002 : 0.998);
+  const front = [];
+  for (let i = 0; i <= 8; i++) front.push([w0 - (2 * w0 * i) / 8, 0]);
+  const left = side.map(([x, z]) => [-x, z]).reverse();
+  // De derecha a izquierda pasando por el frente.
+  return [...side, ...front.slice(1, -1), ...left];
+}
+
+/** Perfil en anillo (rectángulo redondeado con hueco) para salidas rectangulares. */
+export function ringShape(w, h, r, t) {
+  const rr = (s, W, H, R) => {
+    s.moveTo(-W / 2 + R, -H / 2);
+    s.lineTo(W / 2 - R, -H / 2);
+    s.quadraticCurveTo(W / 2, -H / 2, W / 2, -H / 2 + R);
+    s.lineTo(W / 2, H / 2 - R);
+    s.quadraticCurveTo(W / 2, H / 2, W / 2 - R, H / 2);
+    s.lineTo(-W / 2 + R, H / 2);
+    s.quadraticCurveTo(-W / 2, H / 2, -W / 2, H / 2 - R);
+    s.lineTo(-W / 2, -H / 2 + R);
+    s.quadraticCurveTo(-W / 2, -H / 2, -W / 2 + R, -H / 2);
+    return s;
+  };
+  const shape = rr(new THREE.Shape(), w, h, r);
+  shape.holes.push(rr(new THREE.Path(), w - 2 * t, h - 2 * t, Math.max(0.002, r - t)));
+  return shape;
+}
+
+/**
+ * Dónde va un alerón trasero: en la tapa del maletero (t = 0.94) o, en las
+ * bases con portón (el techo llega casi a la zaga), al final del techo y con
+ * patas cortas. h es la altura del ala sobre el anclaje para un alerón de
+ * patas altas (alto) y se acorta sola en portones.
+ */
+export function wingMount(frame, alto) {
+  const porton = frame.techoHasta > 0.85;
+  const t = porton ? frame.techoHasta - 0.02 : 0.94;
+  return { t, h: porton ? Math.min(alto, 0.11) : alto, porton };
+}

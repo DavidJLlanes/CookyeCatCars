@@ -4,16 +4,18 @@ Diseñador de coches 3D en el navegador. Partes de una de las ocho bases (compac
 
 ## Uso
 
-- Haz clic en un **punto azul** y arrastra sus flechas para deformar esa zona.
+- Haz clic en un **punto azul** y arrastra sus flechas para deformar esa zona. Hay 49 puntos: morro, capó y su borde, paragolpes y faldones, parabrisas, pilares A y C, techo delantero, central, trasero y lateral, luneta, maletero, aletas, pasos de rueda, esquinas, puertas, cintura, taloneras y bajos.
 - Con **Simetría** activada, el punto gemelo del otro lado (naranja claro) se mueve en espejo, y los puntos centrales solo se mueven en el plano central.
 - **Radio de influencia**: cuánta superficie arrastra cada punto. **Proporciones**: estira el coche entero.
 - **Añadir piezas**: elige una pieza del catálogo y pulsa *Añadir al coche*. Las piezas se pegan a la carrocería y la siguen cuando la deformas o cambias de base.
+- Cada pieza ocupa una **ranura**: al poner una se quita la anterior del mismo tipo y lo que trae la base de serie (unos faros nuevos sustituyen a los de serie, un escape al escape de serie, un faldón trasero al difusor…). Al quitarla vuelve lo de serie.
+- Catálogo: **Faros** 3D (doble proyector, redondos clásicos, LED finos, cuatro ópticas), **Pilotos** 3D (LED ahumados, doble aro, verticales), **Escapes** (central de 1, 2 o 3 salidas, doble simétrico, ovalado con embellecedor, cuádruple, rectangular integrado, titanio, único a un lado, laterales), **Faldones** delanteros y traseros (normal y racing con aletas) que siguen la forma del morro y la zaga de cada base, **Aerodinámica** (alerones GT, doble plano, cuello de cisne, labio, de techo, splitter, difusor, canards, faldones laterales), **Carrocería** (tomas de capó y de techo, ensanches, branquias, salidas de aleta, rejillas, persiana de luneta), **Techo**, **Luces** (barra LED, auxiliares, neón cian o magenta) y **Exterior** (estribos, defensa, gancho, snorkel, rueda de repuesto, barra antivuelco). Los alerones se colocan solos sobre el maletero o, en las bases con portón, al final del techo.
 - Con una pieza seleccionada: **W** mover, **E** girar, **R** escalar, **Supr** eliminar. Las piezas laterales tienen una gemela que se ajusta en espejo.
 - **Pintura**: paleta de colores, siete tipos de pintura (brillo, metalizado, perlado, candy, satinado, mate, cromado) y techo bicolor.
-- **Detalles**: tintado de lunas, molduras, color de faros, seis diseños de llanta y color de llantas y pinzas.
+- **Detalles**: estilo de faros y de pilotos para cualquier base, tintado de lunas, molduras, color de faros, seis diseños de llanta y color de llantas y pinzas.
 - **Escena**: cinco entornos (sala de exposición con suelo espejo, estudio claro, neón, atardecer y nublado) y rejilla de medida opcional.
 - Las lunas (parabrisas, ventanillas con marco y pilar B, y luneta) se dibujan a partir de la forma del habitáculo, con contornos limpios.
-- Cada base trae su propio estilo de faros (afilado, matricial, redondeado o robusto) y de pilotos (barra fina con tira de luz, bumerán o vertical), además de parrilla con el emblema, toma de aire, difusor, retrovisores, manillas y doble escape. Van pegados a la carrocería y la siguen al deformarla.
+- Cada base trae su propio estilo de faros (afilado, matricial, redondeado o robusto) y de pilotos (barra fina con tira de luz, bumerán o vertical), además de parrilla con el emblema, toma de aire, difusor, retrovisores, manillas y doble escape. Faros, pilotos, parrilla y tomas tienen relieve propio. Van pegados a la carrocería y la siguen al deformarla.
 - El diseño se autoguarda en el navegador. En **Guardar y compartir**:
   - **Mis diseños**: guarda varios diseños con nombre y vuelve a abrirlos.
   - **Copiar enlace para compartir**: el diseño va comprimido dentro del enlace, sin servidor.
@@ -50,6 +52,7 @@ src/
   model/
     bases/               una base por archivo + index.js (formato documentado ahí)
     bodyGenerator.js     genera la malla simétrica de una base y su marco de medidas
+    controlPoints.js     lista declarativa de los puntos de deformación
     curves.js            interpolación de perfiles
     wheels.js            neumático y diseños de llanta (RIM_STYLES)
     materials.js         materiales compartidos y acabados de las piezas
@@ -65,7 +68,8 @@ src/
     History.js           deshacer y rehacer
   parts/
     catalog.js           catálogo (formato de pieza documentado ahí)
-    definitions/         piezas por categoría: aero, carrocería, techo, luces
+    definitions/         piezas por categoría: faros (faros y pilotos 3D), escapes, aero,
+                         faldones, carrocería, techo, luces, tuning
     shapes.js            ayudas geométricas para piezas
     PartsManager.js      piezas colocadas, anclaje, simetría y guardado
   decals/
@@ -90,7 +94,10 @@ src/
 Cómo ampliar sin tocar el resto:
 
 - **Nueva base**: un archivo en `src/model/bases/` e importarlo en `index.js`.
-- **Nueva pieza**: un objeto en cualquier archivo de `src/parts/definitions/` (aparece sola en el panel).
+- **Nueva pieza**: un objeto en cualquier archivo de `src/parts/definitions/` (aparece sola en el panel). Con `ranura` decide a qué sustituye.
+- **Nuevo faro o piloto 3D**: una entrada `lampPart(...)` en `src/parts/definitions/faros.js`.
+- **Nuevo escape**: una entrada `exhaust(...)` en `src/parts/definitions/escapes.js` con la lista de salidas.
+- **Nuevo punto de deformación**: una entrada al final de `src/model/controlPoints.js` (al final, para que los diseños guardados sigan valiendo).
 - **Nueva llanta**: una entrada en `RIM_STYLES` de `src/model/wheels.js`.
 - **Nuevo acabado de pieza**: una entrada en `acabados` de `src/model/materials.js`.
 - **Nuevo tipo de pintura, color, tintado, moldura o faro**: una entrada en `src/model/paints.js`.

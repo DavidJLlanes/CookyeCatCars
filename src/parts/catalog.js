@@ -6,7 +6,14 @@
 //   {
 //     id: 'aleronGT',                 identificador único (se guarda en los diseños)
 //     nombre: 'Alerón GT',            texto de la interfaz
-//     categoria: 'Aerodinámica',      agrupa el selector
+//     categoria: 'Aerodinámica',      agrupa el selector (Faros, Pilotos, Escapes,
+//                                     Aerodinámica, Faldones, Carrocería, Techo,
+//                                     Luces, Exterior…)
+//     ranura: 'aleron',               opcional: piezas de la misma ranura se
+//                                     sustituyen entre sí (por defecto, el id: la
+//                                     misma pieza no se pone dos veces). Si la base
+//                                     trae algo de serie en esa ranura ('faros',
+//                                     'pilotos', 'escape', 'faldonTrasero'), se oculta.
 //     simetrica: true,                opcional: crea una pareja derecha/izquierda
 //     acabado: 'carbono',             acabado inicial (ver materials.js → acabados)
 //     anclaje: (frame) => ...,        dónde se pega a la carrocería (lado derecho):
@@ -21,12 +28,18 @@
 //
 // frame (ver carFrame en model/bodyGenerator.js) da medidas de la base:
 // largo, zAt(t), semiAncho(t), semiAnchoTecho(t), bajos(t), cubierta(t),
-// techo(t), techoDesde, techoHasta, ejes, radioRueda, anchoRueda.
+// techo(t), techoDesde, techoHasta, ejes, radioRueda, anchoRueda, planta(t),
+// contorno(t, y) (semiancho real a una altura) y montajeLuz(cual, tamano)
+// (dónde van faros y pilotos de serie).
 
 import aero from './definitions/aero.js';
 import carroceria from './definitions/carroceria.js';
 import techo from './definitions/techo.js';
 import luces from './definitions/luces.js';
+import faldones from './definitions/faldones.js';
+import tuning from './definitions/tuning.js';
+import faros from './definitions/faros.js';
+import escapes from './definitions/escapes.js';
 
-export const PARTS = [...aero, ...carroceria, ...techo, ...luces];
+export const PARTS = [...faros, ...escapes, ...aero, ...faldones, ...carroceria, ...techo, ...luces, ...tuning];
 export const PART_BY_ID = Object.fromEntries(PARTS.map((p) => [p.id, p]));

@@ -7,6 +7,13 @@ import { PART_BY_ID } from './catalog.js';
 // carrocería se deforma, la pieza sigue a ese punto. Encima va el ajuste del
 // usuario (desplazamiento, giro y escala). Las piezas simétricas tienen una
 // gemela en espejo que copia esos ajustes mientras la simetría está activa.
+//
+// Ranuras: cada pieza ocupa una ranura (def.ranura, o su id si no tiene).
+// Al añadir una pieza se quita la que hubiera en la misma ranura, y la base
+// oculta lo que trae de serie en esa ranura (faros, pilotos, escapes…).
+
+/** Ranura que ocupa una definición de pieza. */
+export const slotOf = (def) => def.ranura ?? def.id;
 
 let nextUid = 1;
 
@@ -47,6 +54,10 @@ export class PartsManager {
   add(id, state = {}) {
     const def = PART_BY_ID[id];
     if (!def) return null;
+    // Sustituye a la pieza que ocupe su misma ranura.
+    for (const other of this.instances.filter((i) => !i.isTwin && slotOf(i.def) === slotOf(def))) {
+      this.remove(other, { silent: true });
+    }
     const primary = this.createInstance(def, def.simetrica ? 1 : 0, state);
     if (def.simetrica) {
       primary.twin = this.createInstance(def, -1, state);
@@ -55,6 +66,7 @@ export class PartsManager {
       this.mirrorTo(primary, primary.twin);
     }
     this.sync();
+    this.applyStock();
     this.app.events.emit('design:changed');
     return primary;
   }
@@ -108,6 +120,7 @@ export class PartsManager {
     if (this.app.selection.current?.provider.kind === 'part') this.app.selection.select(null);
     for (const inst of this.instances) this.build(inst);
     this.sync();
+    this.applyStock();
   }
 
   sync() {
@@ -165,14 +178,21 @@ export class PartsManager {
     this.app.events.emit('design:changed');
   }
 
-  remove(inst) {
+  remove(inst, { silent = false } = {}) {
     for (const i of [inst, inst.twin].filter(Boolean)) {
       this.app.selection.forget(i.container);
       this.group.remove(i.container);
       this.instances = this.instances.filter((x) => x !== i);
     }
     this.box.visible = false;
+    if (silent) return;
+    this.applyStock();
     this.app.events.emit('design:changed');
+  }
+
+  /** Oculta en el coche lo de serie de las ranuras que ocupan las piezas. */
+  applyStock() {
+    this.app.car?.setStockHidden(new Set(this.instances.map((i) => slotOf(i.def))));
   }
 
   clear() {

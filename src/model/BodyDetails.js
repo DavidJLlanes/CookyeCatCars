@@ -12,11 +12,38 @@ import { detailTextures } from './details/textures.js';
 // transparencia), no la rejilla.
 
 const GRID = [56, 28];
+const GRID_RELIEVE = [110, 56];
 const GRID_CRISTAL = [72, 40];
 const LIFT = 0.0025; // separación sobre la pintura
 
+// Relieve (m) de cada dibujo: el parche se abomba hacia fuera siguiendo la
+// forma de su textura, con los bordes a ras de la chapa. Así faros, pilotos,
+// parrilla y tomas tienen volumen y no parecen pegatinas. Un spec puede
+// fijar su propio valor con `relieve`.
+const RELIEVE = { faro: 0.06, piloto: 0.05, barraLuz: 0.03, parrilla: 0.035, toma: 0.025, difusor: 0.035 };
+
+/** Altura 0..1 de cada vértice a partir de la transparencia de la textura. */
+function reliefField(canvas, uv, n) {
+  const W = 128, H = Math.max(16, Math.round((128 * canvas.height) / canvas.width));
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.filter = 'blur(2.5px)';
+  ctx.drawImage(canvas, 0, 0, W, H);
+  const data = ctx.getImageData(0, 0, W, H).data;
+  const out = new Float32Array(n);
+  const ss = (a, b, x) => { const q = Math.min(1, Math.max(0, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
+  for (let k = 0; k < n; k++) {
+    const x = Math.min(W - 1, Math.max(0, Math.round(uv[k * 2] * (W - 1))));
+    const y = Math.min(H - 1, Math.max(0, Math.round((1 - uv[k * 2 + 1]) * (H - 1))));
+    out[k] = ss(0.3, 0.92, data[(y * W + x) * 4 + 3] / 255);
+  }
+  return out;
+}
+
 export class BodyDetails {
-  constructor(car, materials) {
+  /** opts: { faros, pilotos } estilos elegidos (vacío = los de la base). */
+  constructor(car, materials, opts = {}) {
     this.car = car;
     this.materials = materials;
     this.group = new THREE.Group();
@@ -27,7 +54,7 @@ export class BodyDetails {
     geo.setIndex(new THREE.BufferAttribute(car.restMesh.geometry.index.array.slice(), 1));
     const bvh = new MeshBVH(geo);
     for (const fn of Object.values(DETAILS)) {
-      for (const spec of fn(car.base, car.frame)) {
+      for (const spec of fn(car.base, car.frame, opts)) {
         const patch = this.buildPatch(spec, bvh, geo);
         if (patch) this.patches.push(patch);
       }
@@ -36,7 +63,8 @@ export class BodyDetails {
   }
 
   buildPatch(spec, bvh, geo) {
-    const [nu, nv] = spec.material === 'cristal' ? GRID_CRISTAL : GRID;
+    const relieve = spec.material === 'cristal' ? 0 : spec.relieve ?? RELIEVE[spec.dibujo] ?? 0;
+    const [nu, nv] = spec.material === 'cristal' ? GRID_CRISTAL : relieve > 0 ? GRID_RELIEVE : GRID;
     const dir = spec.direccion.clone().normalize();
     const up = spec.arriba.clone().addScaledVector(dir, -spec.arriba.dot(dir)).normalize();
     const right = new THREE.Vector3().crossVectors(dir, up).negate(); // derecha vista desde el proyector
@@ -120,7 +148,18 @@ export class BodyDetails {
     mesh.renderOrder = 1;
     mesh.userData.detalle = spec.dibujo;
     this.group.add(mesh);
-    return { mesh, verts, coords, n, dibujo: spec.dibujo };
+    // Desplazamiento de cada vértice a lo largo de la normal de la chapa.
+    const lift = new Float32Array(n).fill(LIFT);
+    if (relieve > 0) {
+      const h = reliefField(tex.map.image, uv, n);
+      for (let k = 0; k < n; k++) lift[k] += relieve * h[k];
+    }
+    return { mesh, verts, coords, n, lift, dibujo: spec.dibujo, ranura: spec.ranura };
+  }
+
+  /** Oculta los parches cuya ranura ocupa una pieza añadida. */
+  setHidden(ranuras) {
+    for (const p of this.patches) p.mesh.visible = !(p.ranura && ranuras.has(p.ranura));
   }
 
   /** Recoloca los parches sobre la carrocería deformada. */
@@ -134,9 +173,10 @@ export class BodyDetails {
         if (p.verts[k * 3] < 0) continue;
         const wa = p.coords[k * 3], wb = p.coords[k * 3 + 1], wc = p.coords[k * 3 + 2];
         const a = p.verts[k * 3] * 3, b = p.verts[k * 3 + 1] * 3, c = p.verts[k * 3 + 2] * 3;
+        const lift = p.lift[k];
         for (let e = 0; e < 3; e++) {
           const nrm = bn[a + e] * wa + bn[b + e] * wb + bn[c + e] * wc;
-          out[k * 3 + e] = bp[a + e] * wa + bp[b + e] * wb + bp[c + e] * wc + nrm * LIFT;
+          out[k * 3 + e] = bp[a + e] * wa + bp[b + e] * wb + bp[c + e] * wc + nrm * lift;
         }
       }
       p.mesh.geometry.attributes.position.needsUpdate = true;

@@ -4,11 +4,15 @@ import { buildWheel } from './wheels.js';
 import { Deformer } from '../editor/Deformer.js';
 import { BodyDetails } from './BodyDetails.js';
 
+// Ranura de cada accesorio de serie: una pieza añadida de la misma ranura lo
+// sustituye (ver parts/catalog.js → ranura).
+const STOCK_SLOT = { escape: 'escape' };
+
 // El coche montado: carrocería deformable, ruedas, accesorios fijos y la
 // información que necesitan las piezas para anclarse (marco y malla en reposo).
 
 export class CarModel {
-  constructor(base, materials, { radius = 0.7, rimStyle = 'cincoRadios' } = {}) {
+  constructor(base, materials, { radius = 0.7, rimStyle = 'cincoRadios', lamps = {} } = {}) {
     this.base = base;
     this.materials = materials;
     this.frame = carFrame(base);
@@ -42,10 +46,13 @@ export class CarModel {
     // Puntos de control.
     const rest = this.deformer.rest;
     const at = (i) => new THREE.Vector3(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]);
-    for (const c of controlPoints.central) this.deformer.addHandle({ nombre: c.nombre, rest: at(c.index), central: true });
-    for (const c of controlPoints.lateral) {
-      const right = this.deformer.addHandle({ nombre: `${c.nombre} (dcha.)`, rest: at(c.index) });
-      this.deformer.addHandle({ nombre: `${c.nombre} (izda.)`, rest: at(mirrorIndex(c.index)), mirrorOf: right });
+    for (const c of controlPoints) {
+      if (c.central) {
+        this.deformer.addHandle({ nombre: c.nombre, rest: at(c.index), central: true });
+      } else {
+        const right = this.deformer.addHandle({ nombre: `${c.nombre} (dcha.)`, rest: at(c.index) });
+        this.deformer.addHandle({ nombre: `${c.nombre} (izda.)`, rest: at(mirrorIndex(c.index)), mirrorOf: right });
+      }
     }
 
     // Objetos que siguen a la carrocería: ruedas y accesorios fijos.
@@ -55,14 +62,13 @@ export class CarModel {
     this.group.add(this.wheelGroup);
     this.setRimStyle(rimStyle);
     // Faros, pilotos, parrilla y demás detalles pegados a la carrocería.
-    this.details = new BodyDetails(this, materials);
-    this.group.add(this.details.group);
+    this.setLampStyles(lamps);
 
     for (const e of extras) {
       const mesh = this.buildExtra(e.tipo);
       if (e.lado < 0) mesh.scale.x = -1;
       this.group.add(mesh);
-      this.followers.push({ rest: e.pos, mesh });
+      this.followers.push({ rest: e.pos, mesh, ranura: STOCK_SLOT[e.tipo] });
     }
   }
 
@@ -77,6 +83,27 @@ export class CarModel {
       this.followers.push({ rest: w.pos, mesh, wheel: true });
     }
     this.syncFollowers();
+  }
+
+  /** Estilos de faros y pilotos: { faros, pilotos } (ver details/lamps.js). */
+  setLampStyles(lamps = {}) {
+    if (this.details) {
+      this.group.remove(this.details.group);
+      this.details.dispose();
+    }
+    this.details = new BodyDetails(this, this.materials, lamps);
+    this.group.add(this.details.group);
+    this.setStockHidden(this.hiddenStock);
+  }
+
+  /**
+   * Oculta lo que trae la base de serie (faros, pilotos, escapes, difusor…)
+   * en las ranuras que ocupa alguna pieza añadida (Set de nombres de ranura).
+   */
+  setStockHidden(ranuras = new Set()) {
+    this.hiddenStock = ranuras;
+    this.details?.setHidden(ranuras);
+    for (const f of this.followers ?? []) if (f.ranura) f.mesh.visible = !ranuras.has(f.ranura);
   }
 
   buildExtra(tipo) {

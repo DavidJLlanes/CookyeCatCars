@@ -45,6 +45,8 @@ export const DEFAULT_DESIGN = {
   molduras: 'negroMate',
   faros: 'blanco',
   llantas: 'cincoRadios',
+  estiloFaros: 'base', // 'base' = el de la base; si no, un estilo de HEADLIGHTS
+  estiloPilotos: 'base',
   colorLlantas: '#c9ccd1',
   colorPinzas: '#c41a1a',
   entorno: DEFAULT_ENVIRONMENT,
@@ -56,6 +58,7 @@ export const DEFAULT_DESIGN = {
 export class App {
   constructor({ viewportEl, infoEl }) {
     this.events = new EventBus();
+    this.defaults = DEFAULT_DESIGN;
     this.design = { ...DEFAULT_DESIGN };
     this.materials = createMaterials();
     this.viewport = new Viewport(viewportEl);
@@ -118,12 +121,24 @@ export class App {
       this.decals.clear();
     }
     this.design.base = id;
-    this.car = new CarModel(BASES[id], this.materials, { radius: this.design.radio, rimStyle: this.design.llantas });
+    this.car = new CarModel(BASES[id], this.materials, { radius: this.design.radio, rimStyle: this.design.llantas, lamps: this.lampStyles() });
     this.car.wire.visible = this.design.verMalla;
     this.viewport.scene.add(this.car.group);
     this.applyLook();
     this.events.emit('car:built');
     this.updateCar();
+  }
+
+  /** Estilos de faros y pilotos elegidos (los vacíos usan los de la base). */
+  lampStyles() {
+    const pick = (v) => (v && v !== 'base' ? v : undefined);
+    return { faros: pick(this.design.estiloFaros), pilotos: pick(this.design.estiloPilotos) };
+  }
+
+  /** Cambia los faros o pilotos sin reconstruir el coche. */
+  applyLampStyles() {
+    this.car.setLampStyles(this.lampStyles());
+    this.events.emit('design:changed');
   }
 
   /**
