@@ -2,6 +2,7 @@ import { paragolpesDelantero, luces } from './frontal.js';
 import { paragolpesTrasero, escape, portaRueda } from './trasera.js';
 import { aleron, capo, techo, laterales, retrovisores, snorkel } from './carroceria.js';
 import { vinilos, antena, faldillas, caja, accesorioTrasero } from './extras.js';
+import { adornoTecho, adornoFrontal, adornoTrasero, alas, bujes, neones } from './fantasia.js';
 import { parrilla, faros, aletines, tomasLaterales, deflectores, parasol, ganchos } from './detalles.js';
 
 // Catálogo de piezas, ordenado por ranuras. Cada ranura admite una sola
@@ -25,7 +26,8 @@ import { parrilla, faros, aletines, tomasLaterales, deflectores, parasol, gancho
 
 export const SLOTS = Object.fromEntries(
   Object.entries({ paragolpesDelantero, paragolpesTrasero, escape, aleron, techo, capo, laterales, luces, snorkel, portaRueda, retrovisores, vinilos, antena, faldillas, caja, accesorioTrasero,
-    parrilla, faros, aletines, tomasLaterales, deflectores, parasol, ganchos })
+    parrilla, faros, aletines, tomasLaterales, deflectores, parasol, ganchos,
+    adornoTecho, adornoFrontal, adornoTrasero, alas, bujes, neones })
     .sort((a, b) => a[1].orden - b[1].orden),
 );
 
@@ -37,5 +39,6 @@ export const GROUPS = {
   Frontal: ['paragolpesDelantero', 'parrilla', 'faros', 'capo', 'luces', 'ganchos'],
   Trasera: ['paragolpesTrasero', 'escape', 'aleron', 'portaRueda', 'accesorioTrasero', 'caja'],
   Techo: ['techo', 'antena', 'parasol', 'deflectores'],
-  Laterales: ['laterales', 'aletines', 'tomasLaterales', 'faldillas', 'snorkel', 'retrovisores', 'vinilos'],
+  Laterales: ['laterales', 'aletines', 'tomasLaterales', 'faldillas', 'snorkel', 'retrovisores', 'vinilos', 'neones'],
+  Fantasía: ['adornoTecho', 'adornoFrontal', 'adornoTrasero', 'alas', 'bujes'],
 };

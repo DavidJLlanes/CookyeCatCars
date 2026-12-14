@@ -106,6 +106,24 @@ export const caja = {
         return box(W, 0.03, z0 - z1, m.tela, [0, top + 0.005, (z0 + z1) / 2]);
       },
     },
+    grua: {
+      nombre: 'Grúa',
+      construir: (s, m, car) => {
+        const l = car.byId.cajaLateral.verts;
+        const y = l[0][0].y, zp = car.byId.porton.verts[1][0].z;
+        const z = zp + 0.35;
+        const g = new THREE.Group();
+        g.add(box(0.3, 0.2, 0.3, m.accesorio, [0, y + 0.1, z]));
+        g.add(cyl(0.08, 0.08, 0.2, 8, m.metal, [0, y + 0.25, z]));
+        g.add(tube([0, y + 0.3, z], [0, y + 1.0, z - 0.9], 0.06, m.accesorio));
+        g.add(tube([0, y + 1.0, z - 0.9], [0, y + 0.4, z - 0.95], 0.008, m.plastico, 4));
+        const hook = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 4, 8, Math.PI * 1.4), m.metal);
+        hook.position.set(0, y + 0.36, z - 0.95);
+        g.add(hook);
+        g.add(box(0.06, 0.1, 0.06, m.intermitente, [0, y + 0.36, z + 0.05]));
+        return g;
+      },
+    },
     antivuelco: {
       nombre: 'Barra antivuelco',
       construir: (s, m, car) => {

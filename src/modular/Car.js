@@ -160,6 +160,7 @@ export class ModularCar {
   /** Altura de la carrocería sobre las ruedas (m): positiva = elevada. */
   setSuspension(v) {
     this.body.position.y = v;
+    if (this.active) this.update(); // las piezas que tocan ruedas o suelo se recolocan
   }
 
   update() {
@@ -171,7 +172,7 @@ export class ModularCar {
     const s = shape(this);
     for (const [slot, v] of Object.entries(this.active)) {
       const obj = SLOTS[slot].variantes[v].construir(s, this.materials, this);
-      obj.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      obj.traverse((o) => { if (o.isMesh && !o.userData.sinSombra) o.castShadow = true; });
       obj.userData.ranura = slot;
       this.partsGroup.add(obj);
     }

@@ -167,7 +167,8 @@ disponible en `clasico.html` (`src/main.js`).
   laterales, faldillas, vinilos, luces extra, caja de carga (solo pickup,
   con `disponible`), accesorio trasero, snorkel, rueda de repuesto,
   retrovisores, antena, parrilla, faros, aletines, tomas laterales,
-  deflectores, parasol y ganchos. En el panel salen agrupadas según
+  deflectores, parasol, ganchos, neón y el grupo Fantasía (adornos de
+  techo, morro y cola, alas y bujes; `parts/fantasia.js`). En el panel salen agrupadas según
   `GROUPS` (parts/index.js).
 - Detalles de serie (`generator.js`): juntas de puertas, tiradores,
   intermitentes, antiniebla, tomas y catadióptricos, colocados según las

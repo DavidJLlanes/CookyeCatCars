@@ -255,6 +255,36 @@ export const techo = {
         return g;
       },
     },
+    paneles: {
+      nombre: 'Paneles solares',
+      construir: (s, m) => {
+        const p1 = s.cab[1][2], p2 = s.cab[2][2];
+        const L = Math.abs(p1.z - p2.z) * 0.85, W = Math.min(p1.x, p2.x) * 1.8;
+        const y = Math.max(p1.y, p2.y), z = (p1.z + p2.z) / 2;
+        const g = new THREE.Group();
+        const nz = Math.max(2, Math.round(L / 0.45));
+        for (let i = 0; i < nz; i++) for (const sx of [-1, 1]) {
+          const zz = z - L / 2 + (L * (i + 0.5)) / nz;
+          g.add(box(W / 2 - 0.03, 0.025, L / nz - 0.03, m.cromo, [sx * W / 4, y + 0.05, zz]));
+          g.add(box(W / 2 - 0.06, 0.03, L / nz - 0.06, m.cristal, [sx * W / 4, y + 0.055, zz]));
+        }
+        g.add(pair((sx) => box(0.04, 0.05, L, m.plastico, [sx * W * 0.45, y + 0.02, z])));
+        return g;
+      },
+    },
+    escaleraBomberos: {
+      nombre: 'Escalera de bomberos',
+      construir: (s, m) => {
+        const p1 = s.cab[1][2], p2 = s.cab[2][2];
+        const y = Math.max(p1.y, p2.y) + 0.12, z = (p1.z + p2.z) / 2;
+        const L = Math.abs(p1.z - p2.z) + 0.9, W = 0.36;
+        const g = new THREE.Group();
+        g.add(pair((sx) => box(0.05, 0.08, L, m.cromo, [sx * W / 2, y, z - 0.2])));
+        for (let i = 0; i < 12; i++) g.add(cyl(0.014, 0.014, W, 4, m.cromo, [0, y, z - 0.2 - L / 2 + (L * (i + 0.5)) / 12], 'x'));
+        g.add(pair((sz) => box(0.06, 0.12, 0.06, m.plastico, [0, y - 0.08, z + sz * 0.3])));
+        return g;
+      },
+    },
     portaesquis: {
       nombre: 'Barras transversales',
       construir: (s, m) => {
