@@ -23,7 +23,9 @@ const SHORTCUTS = [
 ];
 
 export class Tutorial {
-  constructor() {
+  /** Opciones: { steps, shortcuts, key } para usar otros pasos y atajos. */
+  constructor({ steps = STEPS, shortcuts = SHORTCUTS, key = KEY } = {}) {
+    Object.assign(this, { steps, shortcuts, key });
     const el = document.createElement('div');
     el.className = 'tutorial';
     el.innerHTML = `
@@ -44,7 +46,7 @@ export class Tutorial {
     this.mode = 'tour';
     el.querySelector('[data-act="skip"]').onclick = () => this.close();
     el.querySelector('[data-act="prev"]').onclick = () => this.go(this.i - 1);
-    el.querySelector('[data-act="next"]').onclick = () => (this.mode === 'help' || this.i === STEPS.length - 1 ? this.close() : this.go(this.i + 1));
+    el.querySelector('[data-act="next"]').onclick = () => (this.mode === 'help' || this.i === this.steps.length - 1 ? this.close() : this.go(this.i + 1));
     el.addEventListener('click', (e) => { if (e.target === el) this.close(); });
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && el.classList.contains('visible')) this.close(); });
   }
@@ -52,7 +54,7 @@ export class Tutorial {
   /** Muestra el tutorial solo si no se ha visto antes. */
   maybeShow() {
     let seen = false;
-    try { seen = localStorage.getItem(KEY) === '1'; } catch { /* sin almacenamiento */ }
+    try { seen = localStorage.getItem(this.key) === '1'; } catch { /* sin almacenamiento */ }
     if (!seen) this.open();
   }
 
@@ -66,7 +68,7 @@ export class Tutorial {
   openHelp() {
     this.mode = 'help';
     this.el.classList.add('visible');
-    const rows = SHORTCUTS.map(([k, d]) => `<tr><td><kbd>${k}</kbd></td><td>${d}</td></tr>`).join('');
+    const rows = this.shortcuts.map(([k, d]) => `<tr><td><kbd>${k}</kbd></td><td>${d}</td></tr>`).join('');
     this.render('Ayuda', 'Atajos de teclado', `<table class="shortcuts">${rows}</table>
       <p><a href="#" data-act="tour">Ver otra vez el tutorial</a></p>`);
     this.el.querySelector('[data-act="tour"]').onclick = (e) => { e.preventDefault(); this.open(); };
@@ -76,12 +78,12 @@ export class Tutorial {
   }
 
   go(i) {
-    this.i = Math.max(0, Math.min(STEPS.length - 1, i));
-    const s = STEPS[this.i];
-    this.render(`${this.i + 1} de ${STEPS.length}`, s.t, s.d);
+    this.i = Math.max(0, Math.min(this.steps.length - 1, i));
+    const s = this.steps[this.i];
+    this.render(`${this.i + 1} de ${this.steps.length}`, s.t, s.d);
     this.el.querySelector('[data-act="prev"]').style.visibility = this.i ? 'visible' : 'hidden';
     this.el.querySelector('[data-act="skip"]').style.visibility = 'visible';
-    this.el.querySelector('[data-act="next"]').textContent = this.i === STEPS.length - 1 ? 'Empezar' : 'Siguiente';
+    this.el.querySelector('[data-act="next"]').textContent = this.i === this.steps.length - 1 ? 'Empezar' : 'Siguiente';
   }
 
   render(step, title, html) {
@@ -92,6 +94,6 @@ export class Tutorial {
 
   close() {
     this.el.classList.remove('visible');
-    try { localStorage.setItem(KEY, '1'); } catch { /* sin almacenamiento */ }
+    try { localStorage.setItem(this.key, '1'); } catch { /* sin almacenamiento */ }
   }
 }

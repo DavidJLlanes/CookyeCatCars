@@ -1,0 +1,57 @@
+import * as THREE from 'three';
+
+// Materiales del coche modular. Los bloques, detalles y piezas eligen uno por
+// su clave. Para añadir un material: una entrada en createMaterials() y, si
+// depende del diseño (colores, acabado…), su línea en applyDesign().
+
+export const ACABADOS = {
+  brillo: { nombre: 'Brillo', roughness: 0.38, metalness: 0 },
+  mate: { nombre: 'Mate', roughness: 0.85, metalness: 0 },
+  metalizado: { nombre: 'Metalizado', roughness: 0.3, metalness: 0.55 },
+  satinado: { nombre: 'Satinado', roughness: 0.6, metalness: 0.15 },
+};
+
+export const LUNAS = {
+  oscuro: { nombre: 'Oscuras', color: '#1d2a3a' },
+  claro: { nombre: 'Claras', color: '#5f84a6' },
+  negro: { nombre: 'Negras', color: '#0c0e12' },
+};
+
+export function createMaterials() {
+  const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0, flatShading: true, side: THREE.DoubleSide, ...extra });
+  return {
+    pintura: std('#ff7b2e', { roughness: 0.38 }),
+    techo: std('#ff7b2e', { roughness: 0.38 }), // la cabina: igual que la pintura salvo con techo bicolor
+    plastico: std('#2b2e35', { roughness: 0.8 }),
+    metal: std('#3a3d44', { roughness: 0.45, metalness: 0.6 }),
+    cristal: std('#1d2a3a', { roughness: 0.12, metalness: 0.3 }),
+    faro: std('#fff6d8', { emissive: '#fff1c2', emissiveIntensity: 0.9 }),
+    piloto: std('#d0142a', { emissive: '#ff1030', emissiveIntensity: 0.8 }),
+    intermitente: std('#ff9a1a', { emissive: '#ff8a00', emissiveIntensity: 0.6 }),
+    rejilla: std('#16181c', { roughness: 0.9 }),
+    matricula: std('#f4f4f0', { roughness: 0.6 }),
+    neumatico: std('#1b1c20', { roughness: 0.92 }),
+    llanta: std('#e9ebef', { roughness: 0.35, metalness: 0.2 }),
+    cromo: std('#cfd3da', { roughness: 0.25, metalness: 0.8 }),
+  };
+}
+
+/** Aplica al material los colores y el acabado del diseño. */
+export function applyDesign(m, d) {
+  const a = ACABADOS[d.acabado] ?? ACABADOS.brillo;
+  for (const k of ['pintura', 'techo']) {
+    m[k].roughness = a.roughness;
+    m[k].metalness = a.metalness;
+  }
+  m.pintura.color.set(d.color);
+  m.techo.color.set(d.techoBicolor ? d.colorTecho : d.color);
+  m.plastico.color.set(d.colorDetalles);
+  m.llanta.color.set(d.colorLlantas);
+  m.cristal.color.set((LUNAS[d.lunas] ?? LUNAS.oscuro).color);
+  for (const mat of Object.values(m)) {
+    if (mat.flatShading !== !d.suavizado) {
+      mat.flatShading = !d.suavizado;
+      mat.needsUpdate = true;
+    }
+  }
+}

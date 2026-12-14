@@ -1,0 +1,89 @@
+import * as THREE from 'three';
+import { box, cyl, tube, pair } from './util.js';
+
+// Paragolpes delanteros y luces auxiliares.
+
+export const paragolpesDelantero = {
+  nombre: 'Paragolpes delantero',
+  orden: 10,
+  reemplaza: ['paragolpesDelantero'], // bloque de serie que se oculta
+  variantes: {
+    deportivo: {
+      nombre: 'Deportivo con splitter',
+      construir: (s, m) => {
+        const p = s.parDelantero;
+        const g = new THREE.Group();
+        const h = p.y1 - p.y0, zc = p.z - 0.11;
+        g.add(box(p.w * 2, h, 0.24, m.pintura, [0, p.y0 + h / 2, zc]));
+        g.add(box(p.w * 2 + 0.1, 0.035, 0.34, m.plastico, [0, p.y0 - 0.01, zc + 0.05]));
+        g.add(box(p.w * 0.7, h * 0.42, 0.03, m.rejilla, [0, p.y0 + h * 0.36, p.z + 0.005]));
+        g.add(pair((sx) => box(p.w * 0.36, h * 0.5, 0.03, m.rejilla, [sx * p.w * 0.66, p.y0 + h * 0.4, p.z + 0.005])));
+        return g;
+      },
+    },
+    defensa: {
+      nombre: 'Defensa tubular',
+      construir: (s, m) => {
+        const p = s.parDelantero;
+        const g = new THREE.Group();
+        const h = p.y1 - p.y0, zc = p.z - 0.1;
+        g.add(box(p.w * 2 + 0.06, h, 0.22, m.metal, [0, p.y0 + h / 2, zc]));
+        const z = p.z + 0.08, top = s.frente[4].y + 0.06, r = 0.035;
+        g.add(pair((sx) => tube([sx * p.w * 0.35, p.y1 - 0.02, z], [sx * p.w * 0.35, top, z], r, m.metal)));
+        g.add(pair((sx) => tube([sx * p.w * 0.35, top, z], [sx * p.w * 0.12, top + 0.04, z], r, m.metal)));
+        g.add(tube([-p.w * 0.12, top + 0.04, z], [p.w * 0.12, top + 0.04, z], r, m.metal));
+        g.add(pair((sx) => tube([sx * p.w * 0.35, p.y1 + 0.1, z], [sx * p.w * 0.95, p.y1 - 0.02, z - 0.06], r, m.metal)));
+        g.add(pair((sx) => tube([sx * p.w * 0.35, p.y1 - 0.02, z], [sx * p.w * 0.35, p.y1 - 0.02, z - 0.12], r, m.metal)));
+        return g;
+      },
+    },
+    cabrestante: {
+      nombre: 'Acero con cabrestante',
+      construir: (s, m) => {
+        const p = s.parDelantero;
+        const g = new THREE.Group();
+        const h = p.y1 - p.y0 + 0.04, zc = p.z - 0.08;
+        g.add(box(p.w * 2 + 0.14, h, 0.26, m.metal, [0, p.y0 + h / 2 - 0.02, zc]));
+        g.add(pair((sx) => box(0.14, h * 0.8, 0.2, m.metal, [sx * (p.w + 0.03), p.y0 + h * 0.4, zc - 0.03], [0, sx * 0.5, 0])));
+        g.add(box(0.44, 0.16, 0.14, m.plastico, [0, p.y1 + 0.02, p.z + 0.02]));
+        g.add(cyl(0.06, 0.06, 0.32, 8, m.cromo, [0, p.y1 + 0.02, p.z + 0.06], 'x'));
+        g.add(pair((sx) => box(0.05, 0.1, 0.08, m.piloto, [sx * p.w * 0.62, p.y0 + h * 0.35, p.z + 0.06])));
+        return g;
+      },
+    },
+  },
+};
+
+export const luces = {
+  nombre: 'Luces extra',
+  orden: 60,
+  variantes: {
+    auxiliares: {
+      nombre: 'Faros auxiliares',
+      construir: (s, m) => {
+        const p = s.parDelantero;
+        return pair((sx) => {
+          const g = new THREE.Group();
+          const x = sx * p.w * 0.5, y = p.y1 + 0.07, z = p.z - 0.05;
+          g.add(cyl(0.075, 0.075, 0.08, 8, m.plastico, [x, y, z], 'z'));
+          g.add(cyl(0.062, 0.062, 0.02, 8, m.faro, [x, y, z + 0.045], 'z'));
+          g.add(box(0.03, 0.06, 0.03, m.plastico, [x, y - 0.06, z]));
+          return g;
+        });
+      },
+    },
+    barraTecho: {
+      nombre: 'Barra de luces en el techo',
+      construir: (s, m) => {
+        const a = s.cab[1][2];
+        const W = a.x * 1.7, y = a.y + 0.08, z = a.z - 0.12;
+        const g = new THREE.Group();
+        g.add(box(W, 0.09, 0.1, m.plastico, [0, y, z]));
+        const n = 4;
+        for (let i = 0; i < n; i++) g.add(box((W / n) * 0.8, 0.055, 0.02, m.faro, [-W / 2 + (W * (i + 0.5)) / n, y, z + 0.055]));
+        g.add(pair((sx) => box(0.04, 0.08, 0.06, m.plastico, [sx * W * 0.42, y - 0.06, z])));
+        return g;
+      },
+    },
+  },
+};

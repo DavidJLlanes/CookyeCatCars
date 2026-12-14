@@ -1,28 +1,20 @@
 import * as THREE from 'three';
 import { LoftBlock, bilinear } from './LoftBlock.js';
-import { MODULAR_PARTS } from './parts.js';
+import { SLOTS, STOCK_PARTS } from './parts/index.js';
+import { shape } from './parts/util.js';
+import { buildWheel } from './wheels.js';
 
 // Coche modular: bloques low-poly, sus detalles encajados en caras, ruedas y
-// piezas ancladas. Todo se recalcula a partir de los vértices de los bloques,
-// así que al deformar nada se sale de su sitio.
+// piezas por ranuras. Todo se recalcula a partir de los vértices de los
+// bloques, así que al deformar nada se sale de su sitio.
+//
+//   group
+//   ├─ body     (sube y baja con la suspensión)
+//   │  ├─ bloques y detalles
+//   │  └─ parts (piezas del catálogo)
+//   └─ ruedas
 
 const V3 = THREE.Vector3;
-
-export function createMaterials() {
-  const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0, flatShading: true, side: THREE.DoubleSide, ...extra });
-  return {
-    pintura: std('#ff7b2e', { roughness: 0.42 }),
-    plastico: std('#2b2e35', { roughness: 0.8 }),
-    cristal: std('#1d2a3a', { roughness: 0.12, metalness: 0.3 }),
-    faro: std('#fff6d8', { emissive: '#fff1c2', emissiveIntensity: 0.9 }),
-    piloto: std('#d0142a', { emissive: '#ff1030', emissiveIntensity: 0.8 }),
-    rejilla: std('#16181c', { roughness: 0.9 }),
-    matricula: std('#f4f4f0', { roughness: 0.6 }),
-    neumatico: std('#1b1c20', { roughness: 0.9 }),
-    llanta: std('#e9ebef', { roughness: 0.35, metalness: 0.2 }),
-    cromo: std('#cfd3da', { roughness: 0.25, metalness: 0.8 }),
-  };
-}
 
 /** Caja que sale de un cuadrilátero de la carrocería (ventana, faro…). */
 class Feature {
@@ -52,13 +44,14 @@ class Feature {
     const { block: b, spec: s, mirror } = this;
     const q = this.quad();
     // En las caras espejo (y en las tapas) la u va al revés.
-    const flip = mirror && !(b.modo === 'par');
+    const flip = mirror && b.modo !== 'par';
     const [u0, u1] = flip ? [1 - s.u[1], 1 - s.u[0]] : s.u;
     const [v0, v1] = s.v;
     const base = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) => bilinear(q, u, v));
     const n = new V3().subVectors(base[1], base[0]).cross(new V3().subVectors(base[3], base[0])).normalize();
     const c = base.reduce((a, p) => a.add(p), new V3()).divideScalar(4);
-    const center = mirror && b.modo === 'par' ? b.center().setX(-b.center().x) : b.center();
+    const center = b.center();
+    if (mirror && b.modo === 'par') center.x = -center.x;
     if (n.dot(new V3().subVectors(c, center)) < 0) n.negate();
     const pos = this.mesh.geometry.attributes.position;
     const sale = s.sale ?? 0.01;
@@ -75,81 +68,151 @@ class Feature {
   }
 }
 
-function buildWheel(r, w, m) {
-  const g = new THREE.Group();
-  const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 12), m.neumatico);
-  tire.rotation.z = Math.PI / 2;
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.6, r * 0.6, w * 1.04, 8), m.llanta);
-  rim.rotation.z = Math.PI / 2;
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.18, r * 0.24, w * 1.16, 6), m.cromo);
-  cap.rotation.z = Math.PI / 2;
-  for (const o of [tire, rim, cap]) { o.castShadow = true; g.add(o); }
-  return g;
+function disposeTree(obj) {
+  obj.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
 }
 
 export class ModularCar {
-  constructor(base, materials) {
+  /**
+   * opciones: { llantas, neumaticos, suspension, piezas }
+   * piezas: { ranura: variante | null } cambios sobre las de serie.
+   */
+  constructor(base, materials, opciones = {}) {
     this.base = base;
     this.materials = materials;
+    this.design = { ...opciones };
     this.group = new THREE.Group();
+    this.body = new THREE.Group();
+    this.partsGroup = new THREE.Group();
+    this.wheelGroup = new THREE.Group();
+    this.group.add(this.body, this.wheelGroup);
+    this.body.add(this.partsGroup);
+
     this.blocks = base.bloques.map((def) => new LoftBlock(def));
     this.byId = Object.fromEntries(this.blocks.map((b) => [b.id, b]));
     this.features = [];
     for (const b of this.blocks) {
-      for (const mesh of b.buildMesh(materials[b.def.material])) this.group.add(mesh);
+      b.meshes = b.buildMesh(materials[b.def.material]);
+      b.featureMeshes = [];
+      for (const m of b.meshes) this.body.add(m);
       for (const spec of b.def.detalles ?? []) {
         const sides = spec.espejo || b.modo === 'par' ? [false, true] : [false];
         for (const mirror of sides) {
           const f = new Feature(b, spec, mirror, materials[spec.material]);
           this.features.push(f);
-          this.group.add(f.mesh);
+          b.featureMeshes.push(f.mesh);
+          this.body.add(f.mesh);
         }
       }
     }
-    const { radio, ancho, x, z } = base.ruedas;
-    this.wheels = [];
-    for (const zz of z) for (const s of [1, -1]) {
-      const w = buildWheel(radio, ancho, materials);
-      w.position.set(s * x, radio, zz);
-      this.wheels.push(w);
-      this.group.add(w);
+    this.setWheels(opciones.llantas ?? base.llantas, opciones.neumaticos ?? base.neumaticos);
+    this.setSuspension(opciones.suspension ?? 0);
+    this.setParts(opciones.piezas ?? {});
+  }
+
+  /** Piezas de serie de esta base (comunes + las suyas). */
+  get stockParts() {
+    return { ...STOCK_PARTS, ...this.base.piezasSerie };
+  }
+
+  /** Pieza puesta en cada ranura: la de serie salvo que el diseño la cambie. */
+  effectiveParts() {
+    const out = { ...this.stockParts };
+    for (const [slot, v] of Object.entries(this.overrides ?? {})) out[slot] = v;
+    for (const [slot, v] of Object.entries(out)) if (!v || !SLOTS[slot]?.variantes[v]) delete out[slot];
+    return out;
+  }
+
+  setParts(overrides) {
+    this.overrides = { ...overrides };
+    // Los bloques que una pieza sustituye se ocultan.
+    const hidden = new Set();
+    const eff = this.effectiveParts();
+    for (const [slot, def] of Object.entries(SLOTS)) {
+      if (!def.reemplaza) continue;
+      if (slot in this.overrides || eff[slot]) for (const id of def.reemplaza) hidden.add(id);
     }
-    this.parts = new Map();
+    for (const b of this.blocks) {
+      b.hidden = hidden.has(b.id);
+      for (const m of [...b.meshes, ...b.featureMeshes]) m.visible = !b.hidden;
+    }
+    this.active = eff;
     this.update();
+  }
+
+  setWheels(llantas = 'disco', neumaticos = 'calle') {
+    this.design.llantas = llantas;
+    this.design.neumaticos = neumaticos;
+    for (const w of this.wheelGroup.children) disposeTree(w);
+    this.wheelGroup.clear();
+    const { radio, ancho, x, z } = this.base.ruedas;
+    for (const zz of z) for (const s of [1, -1]) {
+      const w = buildWheel(radio, ancho, this.materials, llantas, neumaticos, s);
+      w.position.set(s * x, radio, zz);
+      this.wheelGroup.add(w);
+    }
+    if (this.active?.portaRueda) this.update(); // la de repuesto usa la misma llanta
+  }
+
+  /** Altura de la carrocería sobre las ruedas (m): positiva = elevada. */
+  setSuspension(v) {
+    this.body.position.y = v;
   }
 
   update() {
     for (const b of this.blocks) b.update();
     for (const f of this.features) f.update();
-    for (const [id, obj] of this.parts) this.placePart(id, obj);
-  }
-
-  /** Pone o quita una pieza del catálogo (parts.js). */
-  togglePart(id, on) {
-    if (!on && this.parts.has(id)) {
-      this.group.remove(this.parts.get(id));
-      this.parts.delete(id);
-    }
-    if (on && !this.parts.has(id)) {
-      const obj = new THREE.Group();
-      this.parts.set(id, obj);
-      this.group.add(obj);
-      this.placePart(id, obj);
+    disposeTree(this.partsGroup);
+    this.partsGroup.clear();
+    if (!this.active) return;
+    const s = shape(this);
+    for (const [slot, v] of Object.entries(this.active)) {
+      const obj = SLOTS[slot].variantes[v].construir(s, this.materials, this);
+      obj.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      obj.userData.ranura = slot;
+      this.partsGroup.add(obj);
     }
   }
 
-  placePart(id, obj) {
-    const def = MODULAR_PARTS[id];
-    const a = def.anclaje(this);
-    obj.clear();
-    const built = def.construir(a, this.materials);
-    built.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    obj.add(built);
-    obj.position.copy(a.punto);
+  /** Desplazamientos de cada vértice respecto a su posición de serie (mm). */
+  getShape() {
+    const out = {};
+    for (const b of this.blocks) {
+      const list = [];
+      b.verts.forEach((r, i) => r.forEach((p, k) => {
+        const d = p.clone().sub(b.rest[i][k]).multiplyScalar(1000).round();
+        list.push(d.x, d.y, d.z);
+      }));
+      if (list.some((v) => v)) out[b.id] = list;
+    }
+    return out;
+  }
+
+  setShape(data = {}) {
+    for (const b of this.blocks) {
+      const list = data[b.id];
+      let n = 0;
+      b.verts.forEach((r, i) => r.forEach((p, k) => {
+        p.copy(b.rest[i][k]);
+        if (list && n + 2 < list.length) p.add(new V3(list[n], list[n + 1], list[n + 2]).multiplyScalar(0.001));
+        n += 3;
+      }));
+    }
+    this.update();
   }
 
   reset() {
-    for (const b of this.blocks) b.verts.forEach((r, i) => r.forEach((p, k) => p.copy(b.rest[i][k])));
-    this.update();
+    this.setShape({});
+  }
+
+  /** Largo y ancho totales (para la sombra de contacto). */
+  footprint() {
+    const box = new THREE.Box3().setFromObject(this.group);
+    const size = box.getSize(new V3());
+    return [size.z, size.x];
+  }
+
+  dispose() {
+    disposeTree(this.group);
   }
 }

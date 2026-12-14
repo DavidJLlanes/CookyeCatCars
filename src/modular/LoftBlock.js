@@ -16,6 +16,7 @@ import * as THREE from 'three';
 //     anillos: [{ z, puntos: [[x, y], ...] }, ...]   todos con los mismos puntos
 //     limite: 0.4,                  cuánto puede alejarse cada vértice (m)
 //     detalles: [...]               ventanas, luces… encajadas en caras (abajo)
+//     editables: { anillos, puntos } | false   qué vértices se arrastran
 //   }
 //
 // Caras: la cara (i, j) va del anillo i al i + 1, entre los puntos j y j + 1
@@ -41,6 +42,14 @@ export class LoftBlock {
     this.verts = this.rest.map((r) => r.map((p) => p.clone()));
     this.m = this.rest[0].length;
     this.buildRingMap();
+  }
+
+  /** ¿Se puede arrastrar el vértice k del anillo i? (def.editables) */
+  editable(i, k) {
+    const e = this.def.editables;
+    if (e === false) return false;
+    if (!e) return true;
+    return (!e.anillos || e.anillos.includes(i)) && (!e.puntos || e.puntos.includes(k));
   }
 
   /** Índices de la sección completa y su espejo. */

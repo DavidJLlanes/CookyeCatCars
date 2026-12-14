@@ -1,0 +1,71 @@
+import * as THREE from 'three';
+
+// Ayudas para construir piezas low-poly y para leer la forma del coche.
+
+const V3 = THREE.Vector3;
+
+/** Caja de w × h × d centrada en (x, y, z), con giro opcional [rx, ry, rz]. */
+export function box(w, h, d, mat, [x, y, z] = [0, 0, 0], rot) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  if (rot) m.rotation.set(...rot);
+  return m;
+}
+
+/** Cilindro a lo largo de un eje ('x', 'y' o 'z'). */
+export function cyl(r0, r1, h, seg, mat, [x, y, z] = [0, 0, 0], eje = 'y') {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), mat);
+  m.position.set(x, y, z);
+  if (eje === 'x') m.rotation.z = Math.PI / 2;
+  if (eje === 'z') m.rotation.x = Math.PI / 2;
+  return m;
+}
+
+/** Barra (tubo low-poly) entre dos puntos. */
+export function tube(a, b, r, mat, seg = 6) {
+  const A = new V3(...a), B = new V3(...b);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, A.distanceTo(B), seg), mat);
+  m.position.copy(A).add(B).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(new V3(0, 1, 0), B.clone().sub(A).normalize());
+  return m;
+}
+
+/** Copia en espejo (x → −x) de un objeto o grupo. */
+export function mirrored(obj) {
+  const g = new THREE.Group();
+  g.add(obj);
+  g.scale.x = -1;
+  return g;
+}
+
+/** Pone el objeto y su espejo en un grupo. */
+export function pair(make) {
+  const g = new THREE.Group();
+  g.add(make(1), make(-1));
+  return g;
+}
+
+/**
+ * Medidas vivas del coche (siguen a la deformación), para anclar piezas.
+ * Bloques con la sección común (ver bases/generator.js):
+ *   carroceria [anillo][0 centro abajo, 1 lateral abajo, 2 hombro, 3 borde, 4 centro arriba]
+ *   cabina     [anillo][0 centro, 1 lateral base, 2 lateral techo]
+ *   paragolpes [0 | 1][igual que la carrocería]
+ */
+export function shape(car) {
+  const b = car.byId;
+  const body = b.carroceria.verts, cab = b.cabina.verts;
+  const last = body.length - 1;
+  const pf = b.paragolpesDelantero.verts, pr = b.paragolpesTrasero.verts;
+  const w = car.base.ruedas;
+  return {
+    body, cab,
+    frente: body[0], cola: body[last],
+    ancho: Math.max(...body.map((r) => r[2].x)),
+    /** Punto del borde superior o del centro superior entre dos anillos. */
+    lerp: (verts, i0, i1, k, t) => new V3().lerpVectors(verts[i0][k], verts[i1][k], t),
+    parDelantero: { z: pf[0][0].z, fondo: pf[1][0].z, y0: pf[0][0].y, y1: pf[0][4].y, w: pf[0][1].x },
+    parTrasero: { z: pr[1][0].z, fondo: pr[0][0].z, y0: pr[1][0].y, y1: pr[1][4].y, w: pr[1][1].x },
+    ruedas: w,
+  };
+}

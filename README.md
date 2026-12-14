@@ -149,14 +149,23 @@ La app usa rutas relativas, así que funciona servida desde cualquier subcarpeta
 8. ✅ Bases rediseñadas: proporciones nuevas, frontal y zaga con faros, pilotos y parrilla, ruedas más grandes y sala de exposición con suelo espejo.
 9. ⏳ Pendiente: galería online en el VPS.
 
-## Prototipo modular low-poly (`modular.html`)
+## Editor modular low-poly (página principal)
 
-Editor experimental separado del principal (`src/modular/`). Cada coche se construye con
-bloques low-poly (`LoftBlock`): pocos anillos × pocos puntos, deformables arrastrando sus
-vértices con simetría y límites. Ventanas y luces van integradas en las caras del bloque
-(`features` en `src/modular/bases.js`), y las piezas (`src/modular/parts.js`) se anclan a
-vértices, así que todo sigue a la deformación.
+`index.html` carga el editor modular (`src/modular/`). El editor anterior sigue
+disponible en `clasico.html` (`src/main.js`).
 
-Extender:
-- Nueva base: añadir una entrada a `MODULAR_BASES` con sus bloques.
-- Nueva pieza: añadir una entrada a `MODULAR_PARTS` indicando bloque y vértices de anclaje.
+- `bases/`: cada base son unas pocas medidas (anillos de carrocería y cabina,
+  ruedas) y `generator.js` las convierte en bloques con ventanas, luces,
+  aletas, paragolpes y bajos. Nueve bases, incluido el todoterreno.
+  Nueva base: copia la más parecida en `bases/index.js` y cambia las medidas.
+- `parts/`: catálogo por ranuras (`index.js` → `SLOTS`). Cada ranura admite
+  una pieza; la nueva sustituye a la anterior y, si la ranura tiene
+  `reemplaza`, oculta el bloque de serie (paragolpes). Las piezas se
+  construyen sobre los vértices actuales (`util.js → shape`), así que siguen
+  la deformación. Nueva pieza: una variante más en su ranura.
+- `wheels.js`: llantas y neumáticos (`LLANTAS`, `NEUMATICOS`).
+- `materials.js`: materiales, acabados y lunas.
+- `editor/`: puntos arrastrables con simetría y límites (`Handles.js`,
+  qué puntos se muestran lo decide `editables` en cada bloque) e historial.
+- `io/`: autoguardado, Mis diseños, enlace, JSON, GLB, STL y capturas.
+- `ui/`: panel, barra de herramientas, ayuda y tutorial.

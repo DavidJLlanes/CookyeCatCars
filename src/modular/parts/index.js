@@ -1,0 +1,29 @@
+import { paragolpesDelantero, luces } from './frontal.js';
+import { paragolpesTrasero, escape, portaRueda } from './trasera.js';
+import { aleron, capo, techo, laterales, retrovisores, snorkel } from './carroceria.js';
+
+// Catálogo de piezas, ordenado por ranuras. Cada ranura admite una sola
+// pieza: al elegir otra, sustituye a la anterior (y a la de serie).
+//
+// Formato de una ranura:
+//   {
+//     nombre, orden,                       cómo y dónde sale en el panel
+//     reemplaza: ['idBloque'],             bloques de serie que se ocultan
+//                                          cuando hay una pieza puesta
+//     variantes: {
+//       id: { nombre, construir(forma, materiales, coche) → Object3D },
+//     },
+//   }
+// `forma` son las medidas vivas del coche (ver util.js → shape): las piezas
+// se construyen sobre los vértices actuales, así que siguen la deformación.
+//
+// Para añadir una pieza: una variante más en su ranura. Para una ranura
+// nueva: créala en el archivo que toque y añádela aquí.
+
+export const SLOTS = Object.fromEntries(
+  Object.entries({ paragolpesDelantero, paragolpesTrasero, escape, aleron, techo, capo, laterales, luces, snorkel, portaRueda, retrovisores })
+    .sort((a, b) => a[1].orden - b[1].orden),
+);
+
+/** Piezas que todas las bases llevan de serie (cada base puede añadir o cambiar). */
+export const STOCK_PARTS = { retrovisores: 'normales' };
