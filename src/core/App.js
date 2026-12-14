@@ -1,0 +1,109 @@
+import { EventBus } from './EventBus.js';
+import { Viewport } from './Viewport.js';
+import { BASES } from '../model/bases/index.js';
+import { CarModel } from '../model/CarModel.js';
+import { createMaterials } from '../model/materials.js';
+import { Selection } from '../editor/Selection.js';
+import { ControlPoints } from '../editor/ControlPoints.js';
+import { PartsManager } from '../parts/PartsManager.js';
+import { Panel } from '../ui/Panel.js';
+import { InfoBox } from '../ui/InfoBox.js';
+import { enableAutosave, loadLocal, deserialize } from '../io/designStore.js';
+
+// Aplicación: crea los módulos y los conecta.
+//
+//   core/     escena, bucle y eventos
+//   model/    bases, generador de carrocería, ruedas y materiales
+//   editor/   deformación, puntos de control y selección
+//   parts/    catálogo y gestión de piezas añadidas
+//   ui/       panel e indicaciones
+//   io/       guardar y cargar diseños
+//   render/   capturas (y, más adelante, render final)
+
+export const DEFAULT_DESIGN = {
+  base: 'berlina',
+  color: BASES.berlina.color,
+  simetria: true,
+  radio: 0.7,
+  largo: 1,
+  ancho: 1,
+  alto: 1,
+  llantas: 'cincoRadios',
+  colorLlantas: '#c9ccd1',
+  verPuntos: true,
+  verMalla: false,
+};
+
+export class App {
+  constructor({ viewportEl, infoEl }) {
+    this.events = new EventBus();
+    this.design = { ...DEFAULT_DESIGN };
+    this.materials = createMaterials();
+    this.viewport = new Viewport(viewportEl);
+    this.selection = new Selection(this.viewport, this.events);
+    this.controlPoints = new ControlPoints(this);
+    this.parts = new PartsManager(this);
+    this.car = null;
+
+    this.loadBase(this.design.base);
+    let restored = false;
+    try {
+      restored = deserialize(this, loadLocal());
+    } catch (err) {
+      console.warn('No se pudo recuperar el diseño guardado', err);
+      this.loadBase(DEFAULT_DESIGN.base, { keepParts: false });
+    }
+    if (!restored) this.applyLook();
+    this.panel = new Panel(this);
+    this.panel.refresh();
+    this.info = new InfoBox(this, infoEl);
+    enableAutosave(this);
+    this.viewport.start();
+  }
+
+  /** Cambia de base. Las piezas se vuelven a anclar en la nueva carrocería. */
+  loadBase(id, { keepParts = true } = {}) {
+    this.selection.select(null);
+    if (this.car) {
+      this.viewport.scene.remove(this.car.group);
+      this.car.dispose();
+    }
+    if (!keepParts) this.parts.clear();
+    this.design.base = id;
+    this.car = new CarModel(BASES[id], this.materials, { radius: this.design.radio, rimStyle: this.design.llantas });
+    this.car.wire.visible = this.design.verMalla;
+    this.viewport.scene.add(this.car.group);
+    this.applyLook();
+    this.events.emit('car:built');
+    this.updateCar();
+  }
+
+  /** Recalcula la carrocería tras un cambio de deformación o proporciones. */
+  updateCar() {
+    const d = this.design;
+    this.car.deformer.radius = d.radio;
+    this.car.deformer.scale.set(d.ancho, d.alto, d.largo);
+    this.car.update();
+    this.events.emit('car:deformed');
+    this.events.emit('design:changed');
+  }
+
+  applyLook() {
+    this.materials.setBodyColor(this.design.color);
+    this.materials.llanta.color.set(this.design.colorLlantas);
+    this.events.emit('design:changed');
+  }
+
+  resetDeformation() {
+    this.car.deformer.reset();
+    Object.assign(this.design, { largo: 1, ancho: 1, alto: 1 });
+    this.panel?.refresh();
+    this.updateCar();
+  }
+
+  newDesign() {
+    Object.assign(this.design, DEFAULT_DESIGN);
+    this.loadBase(this.design.base, { keepParts: false });
+    this.panel.refresh();
+  }
+}

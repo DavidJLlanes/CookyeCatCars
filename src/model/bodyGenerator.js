@@ -1,52 +1,8 @@
 import * as THREE from 'three';
+import { sampleCurve, smoothstep, catmull } from './curves.js';
 
-// ---------------------------------------------------------------------------
-// Curvas
-// ---------------------------------------------------------------------------
-
-/**
- * Interpolación cúbica monótona (Fritsch–Carlson) de una curva [[t, v], ...].
- * Pasa por todos los puntos, no hace "rebotes" entre ellos y mantiene la
- * pendiente continua, así que la superficie sale lisa.
- */
-export function sampleCurve(curve, t) {
-  const n = curve.length;
-  if (t <= curve[0][0]) return curve[0][1];
-  if (t >= curve[n - 1][0]) return curve[n - 1][1];
-  let i = 1;
-  while (t > curve[i][0]) i++;
-  const slope = (a) => (curve[a + 1][1] - curve[a][1]) / (curve[a + 1][0] - curve[a][0]);
-  const tangent = (k) => {
-    if (k === 0) return slope(0);
-    if (k === n - 1) return slope(n - 2);
-    const s0 = slope(k - 1), s1 = slope(k);
-    if (s0 * s1 <= 0) return 0;
-    return (2 * s0 * s1) / (s0 + s1);
-  };
-  const [t0, v0] = curve[i - 1];
-  const [t1, v1] = curve[i];
-  const h = t1 - t0;
-  const u = (t - t0) / h;
-  const m0 = tangent(i - 1) * h;
-  const m1 = tangent(i) * h;
-  const u2 = u * u, u3 = u2 * u;
-  return (2 * u3 - 3 * u2 + 1) * v0 + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * v1 + (u3 - u2) * m1;
-}
-
-const smoothstep = (a, b, x) => {
-  const u = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return u * u * (3 - 2 * u);
-};
-
-// Catmull-Rom uniforme entre p1 y p2.
-function catmull(p0, p1, p2, p3, u, out) {
-  const u2 = u * u, u3 = u2 * u;
-  for (let c = 0; c < 2; c++) {
-    out[c] = 0.5 * (2 * p1[c] + (-p0[c] + p2[c]) * u + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * u2
-      + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * u3);
-  }
-  return out;
-}
+// Generador de carrocerías: convierte la descripción de una base
+// (src/model/bases/) en una malla simétrica con grupos de material.
 
 // ---------------------------------------------------------------------------
 // Sección transversal
@@ -77,7 +33,7 @@ const SEG_OF = [];
   SEG_OF[HALF] = SEGMENTS.length - 1;
 }
 
-const curveMax = (c) => Math.max(...c.map((p) => p[1]));
+export const curveMax = (c) => Math.max(...c.map((p) => p[1]));
 
 /** Puntos de control de la media sección en la estación t. */
 function sectionPoints(base, t) {
@@ -346,55 +302,29 @@ export function mirrorIndex(index) {
   return ring * RING + ((RING - r) % RING);
 }
 
-// ---------------------------------------------------------------------------
-// Ruedas
-// ---------------------------------------------------------------------------
-
-/** Rueda con neumático redondeado y llanta de cinco radios. Eje en X, cara hacia +X. */
-export function buildWheel(radius, width, mats) {
-  const g = new THREE.Group();
-
-  // Neumático: perfil girado alrededor del eje.
-  const rimR = radius * 0.68;
-  const hw = width / 2;
-  const prof = [new THREE.Vector2(rimR, -hw * 0.85)];
-  for (let i = 0; i <= 12; i++) {
-    const a = -Math.PI / 2 + (i / 12) * Math.PI;
-    const bulge = Math.cos(a);
-    prof.push(new THREE.Vector2(rimR + (radius - rimR) * (0.55 + 0.45 * bulge), Math.sin(a) * hw));
+/**
+ * Marco de referencia de una base: medidas útiles para colocar piezas sin
+ * conocer la malla (posición a lo largo, ancho, alturas…). t va de 0 (morro) a 1.
+ */
+export function carFrame(base) {
+  const L = base.largo;
+  const ghMax = curveMax(base.habitaculo);
+  let tRoof0 = 1, tRoof1 = 0;
+  for (let t = 0; t <= 1; t += 0.002) {
+    if (sampleCurve(base.habitaculo, t) > ghMax * 0.85) { tRoof0 = Math.min(tRoof0, t); tRoof1 = Math.max(tRoof1, t); }
   }
-  prof.push(new THREE.Vector2(rimR, hw * 0.85));
-  const tireGeo = new THREE.LatheGeometry(prof, 56);
-  tireGeo.rotateZ(-Math.PI / 2);
-  const tire = new THREE.Mesh(tireGeo, mats.neumatico);
-  tire.castShadow = true;
-  g.add(tire);
-
-  // Llanta: barril, aro, cubo y radios.
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(rimR, rimR, width * 0.82, 40, 1, true), mats.interior);
-  barrel.rotation.z = Math.PI / 2;
-  g.add(barrel);
-
-  const face = new THREE.Group();
-  const lip = new THREE.Mesh(new THREE.TorusGeometry(rimR - 0.012, 0.014, 8, 48), mats.llanta);
-  lip.rotation.y = Math.PI / 2;
-  face.add(lip);
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(rimR * 0.22, rimR * 0.26, 0.05, 20), mats.llanta);
-  hub.rotation.z = Math.PI / 2;
-  face.add(hub);
-  for (let i = 0; i < 5; i++) {
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.035, rimR * 0.8, rimR * 0.2), mats.llanta);
-    spoke.position.y = rimR * 0.5;
-    const holder = new THREE.Group();
-    holder.rotation.x = (i / 5) * Math.PI * 2;
-    holder.add(spoke);
-    face.add(holder);
-  }
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(rimR * 0.8, rimR * 0.8, 0.02, 32), mats.freno);
-  disc.rotation.z = Math.PI / 2;
-  disc.position.x = -0.05;
-  face.add(disc);
-  face.position.x = width * 0.36;
-  g.add(face);
-  return g;
+  return {
+    largo: L,
+    zAt: (t) => L / 2 - t * L,
+    semiAncho: (t) => sampleCurve(base.semiAncho, t),
+    semiAnchoTecho: (t) => sampleCurve(base.semiAncho, t) * 0.8 * base.anchoTecho,
+    bajos: (t) => sampleCurve(base.bajos, t),
+    cubierta: (t) => sampleCurve(base.cubierta, t),
+    techo: (t) => sampleCurve(base.cubierta, t) + Math.max(0, sampleCurve(base.habitaculo, t)),
+    techoDesde: tRoof0,
+    techoHasta: tRoof1,
+    ejes: base.ruedas.ejes,
+    radioRueda: base.ruedas.radio,
+    anchoRueda: base.ruedas.ancho,
+  };
 }
