@@ -7,8 +7,12 @@ arrastrando puntos, le pones piezas y lo pintas.
 
 ## Uso
 
+- **Bases**: compacto, berlina, familiar, coupé, deportivo, monovolumen, SUV,
+  todoterreno, pickup, furgoneta, kart, autobús, camión y descapotable.
 - **Forma**: toca un punto azul y arrastra sus flechas. El otro lado se mueve
   en espejo y cada punto tiene un límite, así que la forma no se rompe.
+  Quita *Simetría* (Forma) para mover cada lado por separado; *Igualar los
+  dos lados* lo deshace. Las piezas laterales siguen al lado derecho.
 - **Piezas**: cada hueco (ranura) admite una pieza: paragolpes, alerón,
   escape, techo, capó, luces, snorkel, vinilos, neón, piezas de fantasía…
   La nueva sustituye a la anterior y a la de serie. Si choca con otra pieza
@@ -22,12 +26,18 @@ arrastrando puntos, le pones piezas y lo pintas.
   *Colocar* y toca la carrocería. Pueden ir en los dos lados y siguen la
   forma al deformar.
 - **◐ Comparar** (mantén pulsado o tecla **B**): enseña la base de serie.
-- **🎲 Coche al azar** (tecla **R**): base, colores, ruedas y piezas que encajan.
+- **🎲 Diseño al azar** (tecla **R**): colores, ruedas y piezas que encajan,
+  sobre la base elegida. La base, la forma y el escenario no cambian.
+- **Plantillas de estilo**: policía, rally, taxi, bomberos y CookyeCat, sobre cualquier base.
+- **🕘 Historial** (tecla **H**): miniaturas de cada paso; toca una para volver a ella.
+- **🃏 Tarjeta coleccionable** (Fotos): PNG con foto, estadísticas y rareza.
 - **Pintura**: color, acabado, techo bicolor, plásticos, lunas, aletas y
   paragolpes en su propio color, color de vinilos y número del dorsal.
   Vinilos: franjas, llamas en el capó, dorsal de carreras, huellas de gato y bitono.
-- **Escena**: entornos de luz, plataforma de escaparate, giro automático y
-  focos de colores.
+- **Escena**: 11 escenarios low-poly (ciudad, bosque, playa, desierto,
+  montaña nevada, taller, boxes del circuito, ciudad de noche, granja, luna y
+  parque CookyeCat) o el estudio; luz y reflejos, plataforma de escaparate,
+  giro automático y focos de colores.
 - **Fotos**: encuadres preparados, fondo transparente, marco con el nombre
   del coche y tres tamaños.
 - **🏁 Conducir** (tecla **C**): da vueltas a un circuito con tu coche.
@@ -35,14 +45,15 @@ arrastrando puntos, le pones piezas y lo pintas.
 - **🌍 Galería online**: publica tu coche, vota, comparte el enlace de cada
   coche (con foto en la vista previa de WhatsApp y redes), ábrelo y
   remézclalo (sale como «Remezcla de…»), denuncia lo inadecuado y mira el
-  coche de la semana. Necesita el servidor de la galería (ver abajo).
+  coche de la semana. Busca por nombre o base, filtra *Mis coches* o los de
+  un autor, y el moderador ve visitas y publicaciones por semana. Necesita el servidor de la galería (ver abajo).
 - **Sonido**: motor al conducir y efectos al poner piezas (se quita en Escena).
 - **Instalable**: en el móvil, «Añadir a pantalla de inicio»; funciona sin
   conexión salvo la galería (`public/sw.js`, `public/manifest.webmanifest`).
 - **Guardar y compartir**: autoguardado, Mis diseños, enlace para compartir
   (el diseño va dentro del enlace), JSON, y modelo 3D en GLB y STL.
 - **Atajos**: Ctrl+Z / Ctrl+Y deshacer y rehacer, 1 a 6 vistas, P puntos,
-  R coche al azar, C conducir. El botón **?** abre la ayuda.
+  R diseño al azar, H historial, B comparar, C conducir. El botón **?** abre la ayuda.
 - **Móvil**: el panel es una hoja inferior (botón ☰) y los puntos son más grandes.
 
 ## Desarrollo
@@ -67,6 +78,7 @@ src/
   editor/       puntos arrastrables e historial
   io/           guardar, compartir, exportar y fotos
   drive/        modo conducir y circuito
+  scenes/       escenarios de fondo (index.js) y sus piezas low-poly (kit.js)
   ui/           panel, barra, galería online, avisos y tutorial
 server/
   galeria.mjs   servidor de la galería (Node, sin dependencias)
@@ -84,6 +96,11 @@ server/
 - **Llanta o neumático**: `LLANTAS` o `NEUMATICOS` en `src/car/wheels.js`.
 - **Material, acabado o lunas**: `src/car/materials.js`. **Colores de la paleta**: `src/car/paints.js`.
 - **Entorno de luz**: `src/core/environments.js`.
+- **Escenario de fondo**: una entrada en `ESCENARIOS` de `src/scenes/index.js`
+  (cielo, niebla, luz y `construir`); árboles, rocas, edificios… en
+  `src/scenes/kit.js`. El panel lo lista solo.
+- **Plantilla de estilo**: una entrada en `PLANTILLAS` de `src/car/templates.js`.
+- **Estadísticas y rareza de la tarjeta**: `src/car/stats.js`.
 - **Tipo de pegatina**: una entrada en `PEGATINAS` de `src/car/stickers.js` (su dibujo en canvas).
 - **Efecto de sonido**: un método en `src/core/sound.js`.
 - **Probabilidades del coche al azar**: `PROB` en `src/car/random.js`.

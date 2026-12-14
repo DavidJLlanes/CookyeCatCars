@@ -3,7 +3,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { ENVIRONMENTS, DEFAULT_ENVIRONMENT } from './environments.js';
 import { studioEnvironment, gradientBackground, radialTexture } from './studio.js';
+import { sky as skyTexture, rng } from '../scenes/kit.js';
 import { device } from './device.js';
+import { ESCENARIOS } from '../scenes/index.js';
+import { mergeByMaterial } from '../car/merge.js';
 
 // Escena 3D: renderizador, cámara, luces, suelo y bucle de dibujo.
 
@@ -100,6 +103,7 @@ export class Viewport {
     disc.position.y = 0.0008;
     disc.renderOrder = -1;
     floor.add(disc);
+    this.disc = disc;
     this.blob = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 1),
       new THREE.MeshBasicMaterial({ color: '#000000', alphaMap: radialTexture(0.1, 1), transparent: true, depthWrite: false, opacity: 0.55 }),
@@ -148,10 +152,68 @@ export class Viewport {
   /** { plataforma, girar, luces }: activa cada parte del escaparate. */
   setShowroom({ plataforma = false, girar = false, luces = false } = {}) {
     this.platform.visible = plataforma;
-    this.blob.position.y = 0.0015 + (plataforma ? PLATFORM_HEIGHT : 0);
+    this.plataforma = plataforma;
+    this.placeBlob();
     this.orbit.autoRotate = girar;
     this.orbit.autoRotateSpeed = 1.6;
     this.spots.visible = luces;
+  }
+
+  /** La sombra de contacto queda justo encima del suelo (o de la calle del escenario). */
+  placeBlob() {
+    this.blob.position.y = 0.0015 + (this.plataforma ? PLATFORM_HEIGHT : 0) + (this.scenery ? 0.035 : 0);
+  }
+
+  /**
+   * Escenario de fondo (ver scenes/index.js), o el estudio si key no tiene
+   * escenario. Se construye una vez y se guarda; cambiar es instantáneo.
+   */
+  setScenery(key) {
+    const spec = ESCENARIOS[key]?.construir ? ESCENARIOS[key] : null;
+    if (this.sceneryKey === key && (spec ? this.scenery : !this.scenery)) return this.applySceneryLook();
+    this.sceneryKey = key;
+    if (this.scenery) this.scene.remove(this.scenery);
+    this.scenery = null;
+    if (spec) {
+      this.sceneryCache ??= new Map();
+      if (!this.sceneryCache.has(key)) {
+        const built = spec.construir(rng(key.length * 7919 + key.charCodeAt(0)));
+        // El suelo se queda aparte (colores por cara); el resto se une por material.
+        const suelos = [];
+        built.traverse((o) => { if (o.userData.suelo) suelos.push(o); });
+        suelos.forEach((o) => o.removeFromParent());
+        const g = mergeByMaterial(built);
+        if (suelos.length) g.add(...suelos);
+        g.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = false; } });
+        g.userData.sky = spec.cielo ? skyTexture(spec.cielo, spec.estrellas) : null;
+        g.userData.spec = spec;
+        this.sceneryCache.set(key, g);
+      }
+      this.scenery = this.sceneryCache.get(key);
+      this.scene.add(this.scenery);
+    }
+    this.applySceneryLook();
+  }
+
+  /** Cielo, niebla y suelo del estudio según haya escenario o no. */
+  applySceneryLook() {
+    const g = this.scenery;
+    const spec = g?.userData.spec;
+    if (this.reflector) this.reflector.visible = !g;
+    this.disc.visible = !g;
+    this.ground.visible = !g; // el escenario recibe las sombras él mismo
+    this.scene.background = g?.userData.sky ?? this.envCache.get(this.envKey)?.bg ?? null;
+    this.scene.fog = spec?.niebla ? new THREE.Fog(...spec.niebla) : null;
+    this.placeBlob();
+  }
+
+  /** Muestra u oculta el escenario sin cambiarlo (conducir, foto transparente). */
+  showScenery(on) {
+    if (!this.scenery) return;
+    this.scenery.visible = on;
+    this.scene.fog = on && this.scenery.userData.spec.niebla ? new THREE.Fog(...this.scenery.userData.spec.niebla) : null;
+    if (!on) this.scene.background = this.envCache.get(this.envKey)?.bg ?? null;
+    else this.scene.background = this.scenery.userData.sky;
   }
 
   /** Altura del suelo bajo el coche (sube con la plataforma). */
@@ -213,7 +275,7 @@ export class Viewport {
     }
     const cached = this.envCache.get(key);
     this.scene.environment = cached.env;
-    this.scene.background = cached.bg;
+    this.scene.background = this.scenery?.userData.sky ?? cached.bg;
     this.scene.environmentIntensity = e.entorno;
     this.renderer.toneMappingExposure = e.exposicion;
     this.sun.color.set(e.luz.color);

@@ -67,6 +67,7 @@ export function renderImage(app, { encuadre = 'actual', transparente = false, es
   const bg = scene.background;
   const floor = vp.floor.visible;
   if (transparente) {
+    vp.showScenery(false);
     scene.background = null;
     vp.floor.visible = false;
   }
@@ -75,6 +76,7 @@ export function renderImage(app, { encuadre = 'actual', transparente = false, es
   vp.render();
   const url = renderer.domElement.toDataURL('image/png');
   renderer.setPixelRatio(ratio);
+  if (transparente) vp.showScenery(true);
   scene.background = bg;
   vp.floor.visible = floor;
   back?.();

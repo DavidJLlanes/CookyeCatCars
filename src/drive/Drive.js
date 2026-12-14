@@ -76,6 +76,7 @@ export class Drive {
     app.handles.tc.detach?.();
     app.handles.group.visible = false;
     vp.platform.visible = false;
+    vp.showScenery(false); // se conduce en el circuito propio
     vp.orbit.enabled = false;
     vp.orbit.autoRotate = false;
     vp.scene.add(vp.sun.target);
@@ -127,6 +128,7 @@ export class Drive {
     vp.sun.target.position.set(0, 0, 0);
     vp.sun.target.updateMatrixWorld();
     vp.platform.visible = s.platform;
+    vp.showScenery(true);
     vp.orbit.autoRotate = s.autoRotate;
     vp.camera.position.copy(s.cam);
     vp.orbit.target.copy(s.target);

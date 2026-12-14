@@ -7,6 +7,7 @@ import { PALETTE } from '../car/paints.js';
 import { PEGATINAS } from '../car/stickers.js';
 import { PLANTILLAS } from '../car/templates.js';
 import { ENVIRONMENTS } from '../core/environments.js';
+import { ESCENARIOS } from '../scenes/index.js';
 import { VIEWS } from '../core/Viewport.js';
 import { device } from '../core/device.js';
 import { serialize } from '../io/design.js';
@@ -298,7 +299,13 @@ export class Panel {
   buildScene() {
     const { app } = this;
     const f = this.gui.addFolder('Escena');
-    f.add(this.proxy, 'entorno', options(ENVIRONMENTS)).name('Entorno').onChange(() => this.look());
+    f.add(this.proxy, 'escenario', options(ESCENARIOS)).name('Escenario').onChange((k) => {
+      // Cada escenario trae la luz que mejor le va; luego se puede cambiar.
+      if (ESCENARIOS[k]?.entorno) this.proxy.entorno = ESCENARIOS[k].entorno;
+      this.look();
+      this.gui.controllersRecursive().forEach((c) => c.updateDisplay());
+    });
+    f.add(this.proxy, 'entorno', options(ENVIRONMENTS)).name('Luz y reflejos').onChange(() => this.look());
     f.add(this.proxy, 'verRejilla').name('Rejilla').onChange(() => app.applyLook());
     f.add(this.proxy, 'plataforma').name('Plataforma de escaparate').onChange(() => app.applyLook());
     f.add(this.proxy, 'girar').name('Girar alrededor').onChange(() => app.applyLook());

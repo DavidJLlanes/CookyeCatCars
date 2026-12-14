@@ -24,6 +24,7 @@ import { TUTORIAL } from './ui/tutorialSteps.js';
 import { Gallery } from './ui/Gallery.js';
 import { HistoryStrip } from './ui/HistoryStrip.js';
 import { Drive } from './drive/Drive.js';
+import { DEFAULT_ESCENARIO } from './scenes/index.js';
 
 // Editor de coches modular low-poly: crea los módulos y los conecta.
 //
@@ -58,6 +59,7 @@ export const DEFAULT_DESIGN = {
   suspension: 0,
   suavizado: false,
   entorno: 'estudioClaro',
+  escenario: DEFAULT_ESCENARIO,
   piezas: {}, // { ranura: variante | null } cambios sobre las de serie
   posPiezas: {}, // { ranura: { y, z, s } } ajuste fino de cada pieza
   colorPiezas: {}, // { ranura: '#color' } piezas con su propio color
@@ -163,6 +165,7 @@ export class App {
     const d = this.design;
     applyDesign(this.materials, d, BASES[d.base]);
     this.viewport.setEnvironment(d.entorno);
+    this.viewport.setScenery(d.escenario);
     this.viewport.grid.visible = d.verRejilla;
     this.viewport.setShowroom({ plataforma: d.plataforma, girar: d.girar, luces: d.lucesColor });
     this.car.group.position.y = this.viewport.floorY;
@@ -278,8 +281,8 @@ export class App {
     if (!t) return;
     const keepUI = Object.fromEntries(UI_ONLY.map((k) => [k, this.design[k]]));
     const forma = this.car.getShape();
-    const { base, nombre } = this.design;
-    this.design = { ...structuredClone(DEFAULT_DESIGN), ...keepUI, ...t.ajustes, base, nombre };
+    const { base, nombre, entorno, escenario } = this.design;
+    this.design = { ...structuredClone(DEFAULT_DESIGN), ...keepUI, entorno, escenario, ...t.ajustes, base, nombre };
     this.loadBase(base, { forma });
     this.design.piezas = templateParts(this.car, t.piezas ?? {});
     this.car.setParts(this.design.piezas);
@@ -300,7 +303,8 @@ export class App {
   randomize() {
     const keepUI = Object.fromEntries(UI_ONLY.map((k) => [k, this.design[k]]));
     const forma = this.car.getShape();
-    this.design = { ...structuredClone(DEFAULT_DESIGN), ...keepUI, ...randomDesign(this.design.base) };
+    const { entorno, escenario } = this.design; // la escena no se sortea
+    this.design = { ...structuredClone(DEFAULT_DESIGN), ...keepUI, ...randomDesign(this.design.base), entorno, escenario };
     this.loadBase(this.design.base, { forma });
     this.design.piezas = randomParts(this.car);
     this.design.nombre = randomName();
