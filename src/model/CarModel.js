@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { buildCar, mirrorIndex, carFrame } from './bodyGenerator.js';
 import { buildWheel } from './wheels.js';
 import { Deformer } from '../editor/Deformer.js';
+import { BodyDetails } from './BodyDetails.js';
 
 // El coche montado: carrocería deformable, ruedas, accesorios fijos y la
 // información que necesitan las piezas para anclarse (marco y malla en reposo).
@@ -53,6 +54,10 @@ export class CarModel {
     this.wheelGroup = new THREE.Group();
     this.group.add(this.wheelGroup);
     this.setRimStyle(rimStyle);
+    // Faros, pilotos, parrilla y demás detalles pegados a la carrocería.
+    this.details = new BodyDetails(this, materials);
+    this.group.add(this.details.group);
+
     for (const e of extras) {
       const mesh = this.buildExtra(e.tipo);
       if (e.lado < 0) mesh.scale.x = -1;
@@ -78,24 +83,48 @@ export class CarModel {
     const m = this.materials;
     const g = new THREE.Group();
     if (tipo === 'retrovisor') {
-      const shell = new THREE.Mesh(new THREE.SphereGeometry(0.1, 24, 16), m.pintura);
-      shell.scale.set(1.0, 0.62, 0.55);
-      shell.position.x = 0.1;
-      const glass = new THREE.Mesh(new THREE.CircleGeometry(0.085, 24), m.cristal);
-      glass.scale.set(1.0, 0.62, 1);
+      // Carcasa en forma de gota sobre un brazo fino.
+      const shellGeo = new THREE.SphereGeometry(0.1, 32, 20);
+      shellGeo.scale(1.1, 0.62, 0.5);
+      const pos = shellGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const z = pos.getZ(i);
+        if (z < 0) pos.setZ(i, z * 0.35); // cara trasera plana (el espejo)
+        else pos.setZ(i, z * (1.1 - 0.3 * Math.abs(pos.getY(i)) / 0.062));
+      }
+      shellGeo.computeVertexNormals();
+      const shell = new THREE.Mesh(shellGeo, m.pintura);
+      shell.position.set(0.13, 0.03, 0);
+      const glass = new THREE.Mesh(new THREE.CircleGeometry(0.092, 32), m.cromo);
+      glass.scale.set(1.05, 0.58, 1);
       glass.rotation.y = Math.PI;
-      glass.position.set(0.1, 0, -0.045);
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.06), m.plastico);
-      arm.position.x = -0.01;
+      glass.position.set(0.13, 0.03, -0.018);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.022, 0.05), m.negroBrillo);
+      arm.position.set(0.03, 0.0, 0.01);
+      arm.rotation.z = 0.3;
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.06, 0.11), m.negroBrillo);
       shell.castShadow = true;
-      g.add(shell, glass, arm);
+      g.add(shell, glass, arm, base);
+    } else if (tipo === 'manilla') {
+      const geo = new THREE.CapsuleGeometry(0.012, 0.11, 4, 12);
+      geo.rotateX(Math.PI / 2);
+      geo.scale(0.6, 1, 1);
+      const h = new THREE.Mesh(geo, m.negroBrillo);
+      h.position.x = 0.002;
+      g.add(h);
     } else if (tipo === 'escape') {
-      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.12, 20, 1, true), m.cromo);
-      pipe.rotation.x = Math.PI / 2;
-      const inner = new THREE.Mesh(new THREE.CircleGeometry(0.034, 20), m.plastico);
-      inner.rotation.y = Math.PI;
-      inner.position.z = -0.03;
-      g.add(pipe, inner);
+      // Doble salida cromada.
+      for (const dx of [-0.05, 0.05]) {
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.14, 24, 1, true), m.cromo);
+        pipe.rotation.x = Math.PI / 2;
+        pipe.position.x = dx;
+        const lip = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.006, 8, 24), m.cromo);
+        lip.position.set(dx, 0, -0.07);
+        const inner = new THREE.Mesh(new THREE.CircleGeometry(0.04, 24), m.plastico);
+        inner.rotation.y = Math.PI;
+        inner.position.set(dx, 0, -0.03);
+        g.add(pipe, lip, inner);
+      }
     }
     return g;
   }
@@ -103,6 +132,7 @@ export class CarModel {
   /** Recalcula la malla y recoloca ruedas y accesorios. */
   update() {
     this.deformer.update();
+    this.details.update();
     this.syncFollowers();
   }
 
@@ -129,6 +159,7 @@ export class CarModel {
   dispose() {
     this.body.geometry.dispose();
     this.restMesh.geometry.dispose();
+    this.details.dispose();
   }
 }
 

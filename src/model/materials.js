@@ -4,6 +4,31 @@ import { PAINT_FINISHES, GLASS_TINTS, TRIM_OPTIONS, LIGHT_TINTS } from './paints
 // Biblioteca de materiales compartida por la carrocería, las ruedas y las
 // piezas. Cambiar un material aquí lo cambia en todo el coche.
 
+function grilleTexture() {
+  // Panal hexagonal oscuro para parrillas y tomas de aire.
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 56;
+  const g = c.getContext('2d');
+  g.fillStyle = '#050506';
+  g.fillRect(0, 0, 64, 56);
+  g.strokeStyle = '#3a3c42';
+  g.lineWidth = 3;
+  const hex = (cx, cy, r) => {
+    g.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = Math.PI / 6 + (i * Math.PI) / 3;
+      g.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a));
+    }
+    g.closePath();
+    g.stroke();
+  };
+  for (const [x, y] of [[0, 0], [32, 0], [64, 0], [16, 28], [48, 28], [0, 56], [32, 56], [64, 56]]) hex(x, y, 15);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function carbonTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
@@ -35,11 +60,13 @@ export function createMaterials() {
     negroBrillo: new THREE.MeshPhysicalMaterial({ color: '#0b0b0c', roughness: 0.15, clearcoat: 1, side: ds }),
     carbono: new THREE.MeshPhysicalMaterial({ map: carbonTexture(), roughness: 0.5, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 0.5, side: ds }),
     neumatico: new THREE.MeshStandardMaterial({ color: '#18181a', roughness: 0.92 }),
-    llanta: new THREE.MeshStandardMaterial({ color: '#c9ccd1', metalness: 1, roughness: 0.22 }),
+    llanta: new THREE.MeshStandardMaterial({ color: '#c9ccd1', metalness: 0.85, roughness: 0.3 }),
     interior: new THREE.MeshStandardMaterial({ color: '#2a2b2e', metalness: 0.6, roughness: 0.5, side: ds }),
     freno: new THREE.MeshStandardMaterial({ color: '#55585e', metalness: 0.9, roughness: 0.4 }),
     pinza: new THREE.MeshStandardMaterial({ color: '#c41a1a', roughness: 0.4 }),
     techo: null,
+    led: new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#eaf3ff', emissiveIntensity: 2.2, roughness: 0.2, side: ds }),
+    rejilla: new THREE.MeshStandardMaterial({ color: '#ffffff', map: grilleTexture(), metalness: 0.4, roughness: 0.45, side: ds }),
     luzAux: new THREE.MeshStandardMaterial({ color: '#fffbe8', emissive: '#fff3c4', emissiveIntensity: 0.8 }),
   };
 
@@ -48,7 +75,7 @@ export function createMaterials() {
   return {
     ...m,
     /** Materiales de la carrocería, en el orden de MAT (bodyGenerator.js). */
-    carroceria: [m.pintura, m.cristal, m.faro, m.piloto, m.plastico, m.junta, m.techo],
+    carroceria: [m.pintura, m.cristal, m.faro, m.piloto, m.plastico, m.junta, m.techo, m.led, m.rejilla, m.negroBrillo],
     /** Acabados que puede tener una pieza añadida. */
     acabados: {
       carroceria: { nombre: 'Color carrocería', material: m.pintura },

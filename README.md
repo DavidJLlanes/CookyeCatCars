@@ -1,6 +1,6 @@
 # CookyeCat Cars
 
-Diseñador de coches 3D en el navegador. Partes de una base (berlina, deportivo o SUV) y la deformas moviendo puntos de control; la malla se modifica de forma suave y, si quieres, simétrica.
+Diseñador de coches 3D en el navegador. Partes de una de las ocho bases (compacto, berlina, familiar, coupé, deportivo, monovolumen, SUV o pickup) y la deformas moviendo puntos de control; la malla se modifica de forma suave y, si quieres, simétrica.
 
 ## Uso
 
@@ -10,8 +10,9 @@ Diseñador de coches 3D en el navegador. Partes de una base (berlina, deportivo 
 - **Añadir piezas**: elige una pieza del catálogo y pulsa *Añadir al coche*. Las piezas se pegan a la carrocería y la siguen cuando la deformas o cambias de base.
 - Con una pieza seleccionada: **W** mover, **E** girar, **R** escalar, **Supr** eliminar. Las piezas laterales tienen una gemela que se ajusta en espejo.
 - **Pintura**: paleta de colores, siete tipos de pintura (brillo, metalizado, perlado, candy, satinado, mate, cromado) y techo bicolor.
-- **Detalles**: tintado de lunas, molduras, color de faros, cinco diseños de llanta y color de llantas y pinzas.
-- **Escena**: cuatro entornos de luz.
+- **Detalles**: tintado de lunas, molduras, color de faros, seis diseños de llanta y color de llantas y pinzas.
+- **Escena**: cinco entornos (sala de exposición con suelo espejo, estudio claro, neón, atardecer y nublado) y rejilla de medida opcional.
+- Cada base trae faros LED, pilotos, parrilla con el emblema, toma de aire, difusor, retrovisores, manillas y doble escape. Van pegados a la carrocería y la siguen al deformarla.
 - El diseño se autoguarda en el navegador. En **Guardar y compartir**:
   - **Mis diseños**: guarda varios diseños con nombre y vuelve a abrirlos.
   - **Copiar enlace para compartir**: el diseño va comprimido dentro del enlace, sin servidor.
@@ -43,7 +44,8 @@ npm run build    # genera dist/
 src/
   main.js                arranque
   core/                  App (une los módulos), Viewport (escena y bucle), EventBus,
-                         environments.js (entornos de luz), device.js (táctil y pantalla compacta)
+                         environments.js (entornos de luz), studio.js (estudio reflejado y suelo),
+                         device.js (táctil y pantalla compacta)
   model/
     bases/               una base por archivo + index.js (formato documentado ahí)
     bodyGenerator.js     genera la malla simétrica de una base y su marco de medidas
@@ -51,6 +53,8 @@ src/
     wheels.js            neumático y diseños de llanta (RIM_STYLES)
     materials.js         materiales compartidos y acabados de las piezas
     paints.js            tipos de pintura, paleta, lunas, molduras y faros
+    details/             faros, pilotos, parrilla, toma y difusor (colocación y dibujos)
+    BodyDetails.js       pega esos detalles a la carrocería y los mueve con la deformación
     CarModel.js          coche montado: carrocería, ruedas, accesorios y anclajes
   editor/
     Deformer.js          deformación por puntos de control
@@ -89,7 +93,9 @@ Cómo ampliar sin tocar el resto:
 - **Nueva llanta**: una entrada en `RIM_STYLES` de `src/model/wheels.js`.
 - **Nuevo acabado de pieza**: una entrada en `acabados` de `src/model/materials.js`.
 - **Nuevo tipo de pintura, color, tintado, moldura o faro**: una entrada en `src/model/paints.js`.
-- **Nuevo entorno de luz**: una entrada en `src/core/environments.js`.
+- **Nuevo entorno de luz**: una entrada en `src/core/environments.js` (el estudio que se refleja lo dibuja `studio.js`).
+- **Frontal o zaga distintos en una base**: campos `frontal` y `trasera` de la base (valores por defecto en `FRONTAL` y `TRASERA` de `bodyGenerator.js`).
+- **Nuevo detalle de carrocería** (faro, piloto, rejilla…): una función en `DETAILS` de `src/model/details/index.js` y su dibujo en `details/textures.js`.
 - **Nueva herramienta del editor**: registrar un proveedor en `Selection` y escuchar los eventos de `EventBus`.
 - **Nuevo vinilo**: una entrada en `src/decals/catalog.js` (y su dibujo en `textures.js` si es nuevo).
 - **Nuevo formato de exportación**: un módulo en `src/io/` y un botón en `buildDesign` de `src/ui/Panel.js`.
@@ -127,3 +133,5 @@ La app usa rutas relativas, así que funciona servida desde cualquier subcarpeta
 5. ✅ Edición avanzada: pincel de escultura con simetría, deshacer/rehacer y vistas de cámara.
 6. ✅ Vinilos y decoración: catálogo de vinilos, imagen propia y ajustes por vinilo.
 7. ✅ Móvil y usabilidad: panel como hoja inferior, barra de herramientas, controles táctiles, tutorial y atajos.
+8. ✅ Bases rediseñadas: proporciones nuevas, frontal y zaga con faros, pilotos y parrilla, ruedas más grandes y sala de exposición con suelo espejo.
+9. ⏳ Pendiente: galería online en el VPS.

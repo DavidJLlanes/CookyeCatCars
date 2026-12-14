@@ -3,11 +3,14 @@
 // El diseño completo (ajustes de apariencia, deformación y piezas) se convierte en un objeto JSON. Ahora se autoguarda en el navegador;
 // en el paso 4 este mismo formato servirá para exportar, importar y compartir.
 
+import { MESH_VERSION } from '../model/bodyGenerator.js';
+import { DEFAULT_ENVIRONMENT } from '../core/environments.js';
+
 const KEY = 'cookyecatcars:diseño';
 export const FORMAT_VERSION = 1;
 
 // Ajustes de la interfaz que no forman parte del diseño.
-const UI_ONLY = ['verPuntos', 'verMalla'];
+const UI_ONLY = ['verPuntos', 'verMalla', 'verRejilla'];
 
 export function serialize(app) {
   const ajustes = { ...app.design };
@@ -16,6 +19,7 @@ export function serialize(app) {
     version: FORMAT_VERSION,
     ajustes, // base, colores, pintura, proporciones, llantas, entorno…
     deformacion: app.car.deformer.handles.map((h) => h.offset.toArray()),
+    malla: MESH_VERSION, // la escultura va por índice de vértice de esta malla
     escultura: packSculpt(app.car.deformer.sculpt),
     piezas: app.parts.toJSON(),
     vinilos: app.decals.toJSON(),
@@ -31,11 +35,14 @@ export function deserialize(app, data, bases) {
   };
   const ajustes = Object.fromEntries(Object.entries({ ...legacy, ...data.ajustes }).filter(([, v]) => v !== undefined));
   if (!bases[ajustes.base]) return false;
+  // Diseños anteriores al estudio nuevo: el entorno por defecto era el claro.
+  if (!data.malla && ajustes.entorno === 'estudioClaro') ajustes.entorno = DEFAULT_ENVIRONMENT;
   Object.assign(app.design, ajustes);
   app.loadBase(app.design.base, { keepParts: false });
   const handles = app.car.deformer.handles;
   (data.deformacion ?? []).forEach((o, i) => handles[i]?.offset.fromArray(o));
-  unpackSculpt(data.escultura, app.car.deformer.sculpt);
+  // Si la malla de las bases ha cambiado, la escultura guardada ya no encaja.
+  unpackSculpt((data.malla ?? 1) === MESH_VERSION ? data.escultura : null, app.car.deformer.sculpt);
   app.parts.fromJSON(data.piezas);
   app.decals.fromJSON(data.vinilos);
   app.updateCar();

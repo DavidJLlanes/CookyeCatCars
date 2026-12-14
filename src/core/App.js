@@ -1,5 +1,6 @@
 import { EventBus } from './EventBus.js';
 import { Viewport } from './Viewport.js';
+import { DEFAULT_ENVIRONMENT } from './environments.js';
 import { BASES } from '../model/bases/index.js';
 import { CarModel } from '../model/CarModel.js';
 import { createMaterials } from '../model/materials.js';
@@ -46,9 +47,10 @@ export const DEFAULT_DESIGN = {
   llantas: 'cincoRadios',
   colorLlantas: '#c9ccd1',
   colorPinzas: '#c41a1a',
-  entorno: 'estudioClaro',
+  entorno: DEFAULT_ENVIRONMENT,
   verPuntos: true,
   verMalla: false,
+  verRejilla: false,
 };
 
 export class App {
@@ -131,6 +133,8 @@ export class App {
   updateCar({ silent = false } = {}) {
     const d = this.design;
     this.car.deformer.radius = d.radio;
+    const b = this.car.base;
+    this.viewport.setFootprint(b.largo * d.largo, 2 * Math.max(...b.semiAncho.map((p) => p[1])) * d.ancho);
     this.car.deformer.scale.set(d.ancho, d.alto, d.largo);
     this.car.update();
     this.events.emit('car:deformed');
@@ -140,6 +144,7 @@ export class App {
   applyLook() {
     this.materials.applyLook(this.design);
     this.viewport.setEnvironment(this.design.entorno);
+    this.viewport.grid.visible = this.design.verRejilla;
     this.events.emit('design:changed');
   }
 

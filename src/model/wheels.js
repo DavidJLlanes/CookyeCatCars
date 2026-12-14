@@ -6,6 +6,24 @@ import * as THREE from 'three';
 // función que dibuje la cara de la llanta (radios, cubo…) en el plano YZ,
 // mirando hacia +X. Aparece sola en el selector de la interfaz.
 
+/**
+ * Radio en forma de trapecio biselado, del cubo a la llanta, en el plano YZ
+ * (a lo largo de +Y) con su grosor en X.
+ */
+function taperedSpoke(r, inner, outer, depth) {
+  const sh = new THREE.Shape();
+  const y0 = r * 0.2, y1 = r * 0.97;
+  sh.moveTo(-inner / 2, y0);
+  sh.lineTo(inner / 2, y0);
+  sh.lineTo(outer / 2, y1);
+  sh.lineTo(-outer / 2, y1);
+  sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.006, bevelSegments: 2 });
+  geo.rotateY(Math.PI / 2); // la forma queda en YZ, el grosor en X
+  geo.translate(-depth / 2, 0, 0);
+  return geo;
+}
+
 const spokeRing = (count, build) => {
   const g = new THREE.Group();
   for (let i = 0; i < count; i++) {
@@ -21,9 +39,21 @@ export const RIM_STYLES = {
   cincoRadios: {
     nombre: 'Cinco radios',
     build: (r, m) => spokeRing(5, () => {
-      const s = new THREE.Mesh(new THREE.BoxGeometry(0.035, r * 0.8, r * 0.2), m.llanta);
-      s.position.y = r * 0.5;
+      // Radio ancho junto a la llanta y estrecho en el cubo, biselado.
+      const s = new THREE.Mesh(taperedSpoke(r, r * 0.11, r * 0.3, 0.03), m.llanta);
       return s;
+    }),
+  },
+  dobleRadio: {
+    nombre: 'Doble radio',
+    build: (r, m) => spokeRing(5, () => {
+      const g = new THREE.Group();
+      for (const a of [-0.13, 0.13]) {
+        const s = new THREE.Mesh(taperedSpoke(r, r * 0.06, r * 0.12, 0.026), m.llanta);
+        s.rotation.x = a;
+        g.add(s);
+      }
+      return g;
     }),
   },
   multirradio: {
@@ -80,7 +110,7 @@ export const RIM_STYLES = {
 /** Rueda completa. Eje en X, cara de la llanta hacia +X. */
 export function buildWheel(radius, width, mats, style = 'cincoRadios') {
   const g = new THREE.Group();
-  const rimR = radius * 0.68;
+  const rimR = radius * 0.72;
   const hw = width / 2;
 
   // Neumático: perfil girado alrededor del eje.

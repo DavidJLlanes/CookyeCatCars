@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { ENVIRONMENTS } from './environments.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { ENVIRONMENTS, DEFAULT_ENVIRONMENT } from './environments.js';
+import { studioEnvironment, gradientBackground, radialTexture } from './studio.js';
 import { device } from './device.js';
 
 // Escena 3D: renderizador, cámara, luces, suelo y bucle de dibujo.
@@ -28,9 +29,8 @@ export class Viewport {
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#e9ecf0');
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.pmrem = new THREE.PMREMGenerator(renderer);
+    this.envCache = new Map();
 
     const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
     camera.position.set(5.5, 2.6, 5.5);
@@ -54,10 +54,12 @@ export class Viewport {
 
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.25 }));
     ground.rotation.x = -Math.PI / 2;
+    ground.position.y = 0.002;
     ground.receiveShadow = true;
     scene.add(ground);
     Object.assign(this, { renderer, scene, camera, orbit, sun, ground });
-    this.setEnvironment('estudioClaro');
+    this.buildFloor();
+    this.setEnvironment(DEFAULT_ENVIRONMENT);
     this.beforeRender = new Set();
     // Si se asigna, sustituye al dibujado normal (lo usa el render final).
     this.renderOverride = null;
@@ -66,28 +68,97 @@ export class Viewport {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
+      const pr = renderer.getPixelRatio();
+      this.reflector?.getRenderTarget().setSize(window.innerWidth * pr * 0.6, window.innerHeight * pr * 0.6);
     });
+  }
+
+  /**
+   * Suelo de exposición: espejo (solo en ordenador), un disco que lo funde
+   * con el fondo y una sombra de contacto bajo el coche.
+   */
+  buildFloor() {
+    const floor = new THREE.Group();
+    if (!device.mobile) {
+      const pr = this.renderer.getPixelRatio();
+      this.reflector = new Reflector(new THREE.CircleGeometry(11, 64), {
+        clipBias: 0.003,
+        textureWidth: window.innerWidth * pr * 0.6,
+        textureHeight: window.innerHeight * pr * 0.6,
+        color: '#6f6f6f',
+      });
+      this.reflector.rotation.x = -Math.PI / 2;
+      floor.add(this.reflector);
+    }
+    this.floorMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(18, 64), this.floorMat);
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = 0.0008;
+    disc.renderOrder = -1;
+    floor.add(disc);
+    this.blob = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ color: '#000000', alphaMap: radialTexture(0.1, 1), transparent: true, depthWrite: false, opacity: 0.55 }),
+    );
+    this.blob.rotation.x = -Math.PI / 2;
+    this.blob.position.y = 0.0015;
+    floor.add(this.blob);
+    this.floor = floor;
+    this.scene.add(floor);
+  }
+
+  /** Tamaño de la sombra de contacto (largo y ancho del coche). */
+  setFootprint(largo, ancho) {
+    this.blob.scale.set(ancho * 1.25, largo * 1.12, 1);
+  }
+
+  /** Opacidad del suelo según la distancia: deja ver el reflejo cerca del coche. */
+  floorAlpha(reflejo) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    const near = Math.round((1 - reflejo) * 255);
+    const grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    grd.addColorStop(0, `rgb(${near},${near},${near})`);
+    grd.addColorStop(0.12, `rgb(${near},${near},${near})`);
+    grd.addColorStop(0.5, '#ffffff');
+    grd.addColorStop(0.62, '#ffffff');
+    grd.addColorStop(1, '#000000');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 256, 256);
+    return new THREE.CanvasTexture(c);
   }
 
   /** Cambia el entorno de luz (ver environments.js). */
   setEnvironment(key) {
-    const e = ENVIRONMENTS[key] ?? ENVIRONMENTS.estudioClaro;
+    if (!ENVIRONMENTS[key]) key = DEFAULT_ENVIRONMENT;
+    const e = ENVIRONMENTS[key];
     if (this.envKey === key) return;
     this.envKey = key;
-    this.scene.background = new THREE.Color(e.fondo);
+    if (!this.envCache.has(key)) {
+      this.envCache.set(key, { env: studioEnvironment(this.pmrem, e.estudio).texture, bg: gradientBackground(e.degradado) });
+    }
+    const cached = this.envCache.get(key);
+    this.scene.environment = cached.env;
+    this.scene.background = cached.bg;
     this.scene.environmentIntensity = e.entorno;
     this.renderer.toneMappingExposure = e.exposicion;
     this.sun.color.set(e.luz.color);
     this.sun.intensity = e.luz.intensidad;
     this.sun.position.set(...e.luz.posicion);
     this.ground.material.opacity = e.sombra;
-    const visible = this.grid?.visible ?? true;
+    this.blob.material.opacity = 0.35 + e.sombra * 0.5;
+    this.floorMat.color.set(e.suelo.color);
+    this.floorMat.alphaMap?.dispose();
+    this.floorMat.alphaMap = this.floorAlpha(this.reflector ? e.suelo.reflejo : 0);
+    this.floorMat.needsUpdate = true;
+    const visible = this.grid?.visible ?? false;
     if (this.grid) {
       this.scene.remove(this.grid);
       this.grid.dispose();
     }
     this.grid = new THREE.GridHelper(20, 40, e.rejilla[0], e.rejilla[1]);
-    this.grid.position.y = 0.001;
+    this.grid.position.y = 0.003;
     this.grid.visible = visible;
     this.scene.add(this.grid);
   }

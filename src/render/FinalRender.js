@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { WebGLPathTracer, GradientEquirectTexture } from 'three-gpu-pathtracer';
-import { ENVIRONMENTS } from '../core/environments.js';
+import { ENVIRONMENTS, DEFAULT_ENVIRONMENT } from '../core/environments.js';
 import { hideHelpers } from './helpers.js';
 
 // Render final con path tracing (three-gpu-pathtracer).
@@ -64,7 +64,7 @@ export class FinalRender {
     const { renderer, scene, camera, orbit } = viewport;
     selection.select(null);
 
-    const env = ENVIRONMENTS[design.entorno] ?? ENVIRONMENTS.estudioClaro;
+    const env = ENVIRONMENTS[design.entorno] ?? ENVIRONMENTS[DEFAULT_ENVIRONMENT];
     const restoreHelpers = hideHelpers(this.app);
 
     // Entorno: degradado de estudio.
@@ -88,7 +88,7 @@ export class FinalRender {
     // Suelo real (el visor usa uno que solo recibe sombras).
     const ground = viewport.ground;
     const groundMat = ground.material;
-    ground.material = new THREE.MeshStandardMaterial({ color: env.fondo, roughness: 0.85 });
+    ground.material = new THREE.MeshStandardMaterial({ color: env.suelo.color, roughness: Math.max(0.12, 0.9 - env.suelo.reflejo * 1.6) });
     const prev = {
       environment: scene.environment,
       background: scene.background,

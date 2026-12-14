@@ -143,6 +143,7 @@ export class Panel {
     const { app } = this;
     const f = this.gui.addFolder('Escena');
     f.add(app.design, 'entorno', options(ENVIRONMENTS)).name('Entorno').onChange(() => app.applyLook());
+    f.add(app.design, 'verRejilla').name('Rejilla de medida').onChange((v) => { app.viewport.grid.visible = v; });
     f.close();
   }
 

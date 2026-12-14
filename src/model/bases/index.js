@@ -21,6 +21,9 @@
 // - puertas: 2 o 4 (por defecto 4), para las juntas laterales.
 // - radioPlanta: radio de las esquinas de morro y zaga vistas desde arriba.
 // - lona: [t0, t1] opcional, tramo de caja de carga cubierto (pickups).
+// - frontal / trasera: opcionales, cambian faros, parrilla, toma de aire,
+//   pilotos, barra de luz e inclinación del frontal. Los valores por defecto
+//   y su significado están en FRONTAL y TRASERA (model/bodyGenerator.js).
 
 import berlina from './berlina.js';
 import deportivo from './deportivo.js';

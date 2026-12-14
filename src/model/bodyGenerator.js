@@ -8,19 +8,24 @@ import { sampleCurve, smoothstep, catmull } from './curves.js';
 // Sección transversal
 // ---------------------------------------------------------------------------
 
+// Versión de la topología de la malla. Si cambia, la escultura guardada (que
+// va por índice de vértice) deja de valer y se descarta al cargar.
+export const MESH_VERSION = 2;
+
 // La media sección (lado derecho) va del centro de los bajos al centro del
 // techo pasando por estos tramos. Cada tramo tiene un número fijo de muestras,
 // así todos los anillos tienen los mismos vértices y la malla es una rejilla.
 const SEGMENTS = [
   { n: 4, zona: 'bajos' },        // P0 → P1: suelo
-  { n: 2, zona: 'bajos' },        // P1 → P2: hasta la talonera
-  { n: 4, zona: 'costado' },      // P2 → P3: costado inferior
-  { n: 4, zona: 'costadoAlto' },  // P3 → P4: hasta el hombro
-  { n: 3, zona: 'cubierta' },     // P4 → P5: capó / cintura
-  { n: 4, zona: 'ventanilla' },   // P5 → P6: lateral del habitáculo
-  { n: 5, zona: 'techo' },        // P6 → P7: techo / parabrisas
+  { n: 3, zona: 'bajos' },        // P1 → P2: hasta la talonera
+  { n: 6, zona: 'costado' },      // P2 → P3: costado inferior (puertas)
+  { n: 5, zona: 'costadoAlto' },  // P3 → P4: hasta la línea de carácter
+  { n: 2, zona: 'hombro' },       // P4 → P5: arista del hombro
+  { n: 5, zona: 'cubierta' },     // P5 → P6: capó / cintura
+  { n: 7, zona: 'ventanilla' },   // P6 → P7: lateral del habitáculo
+  { n: 8, zona: 'techo' },        // P7 → P8: techo / parabrisas
 ];
-const HALF = SEGMENTS.reduce((s, g) => s + g.n, 0); // muestras de la media sección (sin P7)
+const HALF = SEGMENTS.reduce((s, g) => s + g.n, 0); // muestras de la media sección (sin P8)
 export const RING = HALF * 2; // vértices por anillo
 const SEG_START = [];
 const SEG_OF = [];
@@ -32,8 +37,35 @@ const SEG_OF = [];
   });
   SEG_OF[HALF] = SEGMENTS.length - 1;
 }
+// Primer vértice de cada tramo, por nombre de su punto inicial.
+const K = { suelo: SEG_START[0], bajo: SEG_START[1], talonera: SEG_START[2], costado: SEG_START[3], caracter: SEG_START[4], hombro: SEG_START[5], cintura: SEG_START[6], techo: SEG_START[7] };
 
 export const curveMax = (c) => Math.max(...c.map((p) => p[1]));
+
+// Frontal y trasera por defecto (alturas relativas entre bajos y cubierta,
+// anchos relativos al semiancho). Cada base puede cambiar cualquier valor.
+const FRONTAL = {
+  faro: [0.6, 0.9],        // banda de altura de los faros
+  faroFondo: 0.3,          // cuánto envuelven los faros hacia el lateral (m)
+  faroDesde: 0.5,          // los faros empiezan en este ancho
+  parrilla: [0.28, 0.62],  // banda de altura de la parrilla
+  parrillaAncho: 0.56,
+  toma: [0.07, 0.22],      // toma inferior
+  tomaAncho: 0.78,
+  inclinacion: 0.16,       // el capó retrasado respecto al paragolpes (m/m)
+};
+const TRASERA = {
+  piloto: [0.66, 0.86],
+  pilotoFondo: 0.22,
+  pilotoDesde: 0.55,
+  barraLuz: true,          // tira de luz de lado a lado
+  difusor: 0.2,
+  inclinacion: 0.12,
+};
+
+/** Ajustes del frontal y la zaga de una base, con los valores por defecto. */
+export const frontalOf = (base) => ({ ...FRONTAL, ...base.frontal });
+export const traseraOf = (base) => ({ ...TRASERA, ...base.trasera });
 
 /** Puntos de control de la media sección en la estación t. */
 function sectionPoints(base, t) {
@@ -41,29 +73,31 @@ function sectionPoints(base, t) {
   const L = base.largo;
   let aleta = 0;
   for (const te of base.ruedas.ejes) {
-    const d = ((t - te) * L) / (base.ruedas.radio * 1.9);
+    const d = ((t - te) * L) / (base.ruedas.radio * 2.1);
     if (Math.abs(d) < 1) aleta = Math.max(aleta, (1 - d * d) ** 2);
   }
   const fender = aleta * (base.aletas ?? 0.05);
-  const w = sampleCurve(base.semiAncho, t) + fender * 0.3;
+  const w = sampleCurve(base.semiAncho, t) + fender * 0.35;
   const bot = sampleCurve(base.bajos, t);
   const deck = sampleCurve(base.cubierta, t);
   const gh = Math.max(0, sampleCurve(base.habitaculo, t));
-  const ghn = Math.min(1, gh / (curveMax(base.habitaculo) * 0.6));
+  const ghn = smoothstep(0, curveMax(base.habitaculo) * 0.75, gh);
   const gw = w * 0.8; // base del habitáculo
   const rw = gw * base.anchoTecho;
   const crown = 0.035;
+  const side = deck - bot;
 
   return {
     w, bot, deck, gh, fender,
     pts: [
       [0, bot],
-      [w * 0.82, bot],
-      [w * 0.97, bot + 0.1],
-      [w, bot + (deck - bot) * 0.5 + fender * 0.5],
-      [w * 0.965, deck - 0.035 + fender],
+      [w * 0.86, bot],
+      [w * 0.975, bot + Math.min(0.07, side * 0.12)],
+      [w, bot + side * 0.42 + fender * 0.4],
+      [w * 0.988, deck - Math.min(0.075, side * 0.14) + fender],
+      [w * 0.955, deck - 0.018 + fender * 0.75],
       [gw, deck + crown],
-      // Sin habitáculo, P6 se queda entre P5 y P7 para que el capó salga liso.
+      // Sin habitáculo, P7 se queda entre P6 y P8 para que el capó salga liso.
       [gw * 0.5 + (rw - gw * 0.5) * ghn, deck + crown * 1.25 + gh * 0.94],
       [0, deck + crown * 1.4 + gh],
     ],
@@ -91,7 +125,9 @@ function sampleHalfSection(pts) {
 // ---------------------------------------------------------------------------
 
 // Materiales de la carrocería (índices de los grupos de la geometría).
-export const MAT = { carroceria: 0, cristal: 1, faro: 2, piloto: 3, plastico: 4, junta: 5, techo: 6 };
+export const MAT = { carroceria: 0, cristal: 1, faro: 2, piloto: 3, plastico: 4, junta: 5, techo: 6, led: 7, rejilla: 8, marco: 9 };
+
+const CAP_RINGS = 7; // anillos concéntricos que cierran morro y zaga
 
 /**
  * Genera la carrocería de una base.
@@ -99,13 +135,21 @@ export const MAT = { carroceria: 0, cristal: 1, faro: 2, piloto: 3, plastico: 4,
  * Devuelve la geometría (con grupos por material), los puntos de control
  * (como índices de vértice) y la posición de las ruedas. La malla es simétrica
  * respecto a x = 0: el vértice r de un anillo tiene su gemelo en (RING - r) % RING.
+ *
+ * Orden de los vértices: anillos del cuerpo, anillos de la tapa del morro,
+ * anillos de la tapa de la zaga, centro del morro y centro de la zaga.
  */
-export function buildCar(base, { rings = 230 } = {}) {
+export function buildCar(base, { rings = 260 } = {}) {
   const L = base.largo;
-  const positions = new Float32Array((rings * RING + 2) * 3);
-  const cats = new Uint8Array(rings * RING);
+  const front = frontalOf(base);
+  const rear = traseraOf(base);
+  const capN = CAP_RINGS - 1;
+  const totalRings = rings + capN * 2;
+  const nVerts = totalRings * RING + 2;
+  const positions = new Float32Array(nVerts * 3);
+  const cats = new Uint8Array(nVerts);
   const wheelZ = base.ruedas.ejes.map((t) => L / 2 - t * L);
-  const archR = base.ruedas.radio * 1.14;
+  const archR = base.ruedas.radio * 1.1;
   const archY = base.ruedas.radio;
   const ghMax = curveMax(base.habitaculo);
 
@@ -126,7 +170,7 @@ export function buildCar(base, { rings = 230 } = {}) {
   // Más anillos cerca de morro y zaga, donde la curvatura es mayor.
   const tOf = Array.from({ length: rings }, (_, i) => {
     const u = i / (rings - 1);
-    return u - (0.6 * Math.sin(2 * Math.PI * u)) / (2 * Math.PI);
+    return u - (0.62 * Math.sin(2 * Math.PI * u)) / (2 * Math.PI);
   });
   const ringAt = (t) => {
     let best = 0;
@@ -142,100 +186,177 @@ export function buildCar(base, { rings = 230 } = {}) {
   const gapT = base.puertas === 2 ? [tDoor0, tDoor1] : [tDoor0, tB, tDoor1];
   const gapRings = new Set(gapT.map(ringAt));
 
+  // Datos de cada anillo que necesita la asignación de materiales.
+  const ringInfo = [];
+  const circ = (q) => Math.sqrt(1 - (1 - Math.min(1, q)) ** 2);
+
   for (let i = 0; i < rings; i++) {
     const t = tOf[i];
-    const z = L / 2 - t * L;
+    const z0 = L / 2 - t * L;
     const sec = sectionPoints(base, t);
     const half = sampleHalfSection(sec.pts);
 
-    // Morro y zaga redondeados: esquinas en planta (radio grande) y borde
-    // superior/inferior del paragolpes (radio pequeño).
+    // Morro y zaga: esquinas redondeadas en planta (radio grande) y aristas
+    // del paragolpes (radio pequeño). El frontal queda casi plano, con su
+    // propia superficie para faros y parrilla.
     const d = Math.min(t, 1 - t) * L;
-    const circ = (q) => Math.sqrt(1 - (1 - Math.min(1, q)) ** 2);
-    const fx = 0.62 + 0.38 * circ(d / (base.radioPlanta ?? 0.38));
-    const fy = 0.6 + 0.4 * circ(d / 0.13);
+    const fx = 0.72 + 0.28 * circ(d / (base.radioPlanta ?? 0.38));
+    const fy = 0.9 + 0.1 * circ(d / 0.07);
     const cy = (sec.bot + sec.deck) / 2;
     const slope = Math.abs(ghSlope(t));
+    const isFront = t < 0.5;
+    const rake = (isFront ? front.inclinacion : rear.inclinacion) * (1 - smoothstep(0, 0.4, d));
+    const botS = cy + (sec.bot - cy) * fy;
+    const deckS = cy + (sec.deck - cy) * fy;
+    const rakeZ = (y) => z0 + (isFront ? -1 : 1) * rake * Math.max(0, y - botS);
+    ringInfo.push({ t, botS, deckS, sec, slope, rakeZ });
 
     for (let k = 0; k <= HALF; k++) {
       let [x, y] = half[k];
       x *= fx;
       y = cy + (y - cy) * fy;
+      // Frontal inclinado: lo alto queda más atrás que el paragolpes.
+      const z = rakeZ(y);
       const seg = SEG_OF[k];
-      let cat = MAT.carroceria;
 
       // Pasos de rueda.
+      let arch = false;
       if (seg <= 3) {
         for (const wz of wheelZ) {
           const dz = z - wz;
           if (Math.abs(dz) >= archR) continue;
-          const arcTop = Math.min(archY + Math.sqrt(archR * archR - dz * dz), sec.deck + sec.fender - 0.07);
+          const arcTop = Math.min(archY + Math.sqrt(archR * archR - dz * dz), sec.deck + sec.fender - 0.08);
           if (y >= arcTop) continue;
           const wgt = smoothstep(sec.w * 0.5, sec.w * 0.64, x);
           if (wgt <= 0) continue;
           y += (arcTop - y) * wgt;
-          if (x < sec.w * 0.9) cat = MAT.plastico; // interior del paso de rueda
+          if (x < sec.w * 0.9) arch = true; // interior del paso de rueda
         }
       }
-
-      if (cat === MAT.carroceria) {
-        const zona = SEGMENTS[seg].zona;
-        if (zona === 'bajos') cat = MAT.plastico;
-        else if (zona === 'ventanilla' && sec.gh > 0.12 && slope < 0.5 && (base.puertas === 2 || Math.abs(t - tB) > 0.012) && k > SEG_START[5]) cat = MAT.cristal;
-        else if (zona === 'techo' && slope > 0.45 && k > SEG_START[6] && sec.gh > 0.04 && sec.gh < ghMax * 0.88) cat = MAT.cristal;
-        else if (zona === 'costadoAlto' && t < 0.04 && t > 0.004 && k >= SEG_START[3] + 2) cat = MAT.faro;
-        else if (zona === 'costadoAlto' && t > 0.965 && t < 0.996 && k >= SEG_START[3] + 2) cat = MAT.piloto;
-        else if (zona === 'costado' && t < 0.03 && k > SEG_START[2] + 1) cat = MAT.plastico; // rejilla
-        else if ((zona === 'costado' || zona === 'costadoAlto') && gapRings.has(i) && k > SEG_START[2]) {
-          cat = MAT.junta;
-          x -= 0.003;
-        }
-        if (cat === MAT.carroceria && base.lona && t > base.lona[0] && t < base.lona[1] && (zona === 'ventanilla' || zona === 'techo')) {
-          cat = MAT.plastico; // lona de la caja de carga
-        }
-        if (cat === MAT.carroceria && zona === 'techo' && sec.gh > ghMax * 0.6) cat = MAT.techo;
-      }
-
-      const o = (i * RING + k) * 3;
-      positions[o] = x; positions[o + 1] = y; positions[o + 2] = z;
-      cats[i * RING + k] = cat;
-      if (k > 0 && k < HALF) {
-        const rl = RING - k; // gemelo izquierdo
-        const ol = (i * RING + rl) * 3;
-        positions[ol] = -x; positions[ol + 1] = y; positions[ol + 2] = z;
-        cats[i * RING + rl] = cat;
-      }
+      setVertex(i, k, x, y, z);
+      cats[i * RING + k] = arch ? MAT.plastico : 255; // 255: se decide después
     }
   }
 
-  // Tapas de morro y zaga.
-  const frontCenter = rings * RING;
+  function setVertex(ring, k, x, y, z) {
+    const o = (ring * RING + k) * 3;
+    positions[o] = x; positions[o + 1] = y; positions[o + 2] = z;
+    if (k > 0 && k < HALF) {
+      const ol = (ring * RING + RING - k) * 3; // gemelo izquierdo
+      positions[ol] = -x; positions[ol + 1] = y; positions[ol + 2] = z;
+    }
+  }
+  const P = (ring, k) => { const o = (ring * RING + k) * 3; return [positions[o], positions[o + 1], positions[o + 2]]; };
+
+  // Tapas de morro y zaga: anillos concéntricos hacia un centro, un poco
+  // abombados. Repiten la forma del último anillo, así los tramos (bajos,
+  // costado…) siguen valiendo para colocar faros, parrilla y pilotos.
+  const frontCenter = totalRings * RING;
   const rearCenter = frontCenter + 1;
-  for (const [ci, ring] of [[frontCenter, 0], [rearCenter, rings - 1]]) {
-    let sy = 0;
-    for (let r = 0; r < RING; r++) sy += positions[(ring * RING + r) * 3 + 1];
-    positions[ci * 3] = 0;
-    positions[ci * 3 + 1] = sy / RING;
-    positions[ci * 3 + 2] = ring === 0 ? L / 2 + 0.01 : -L / 2 - 0.01;
+  const caps = [
+    { edge: 0, first: rings, center: frontCenter, dir: 1, info: ringInfo[0] },
+    { edge: rings - 1, first: rings + capN, center: rearCenter, dir: -1, info: ringInfo[rings - 1] },
+  ];
+  for (const cap of caps) {
+    const { botS, deckS, rakeZ } = cap.info;
+    const cy = botS + (deckS - botS) * 0.45;
+    for (let j = 1; j <= capN; j++) {
+      const s = 1 - j / CAP_RINGS;
+      const ring = cap.first + j - 1;
+      for (let k = 0; k <= HALF; k++) {
+        const [x, y] = P(cap.edge, k);
+        const yIn = cy + (y - cy) * s;
+        setVertex(ring, k, x * s, yIn, rakeZ(yIn) + cap.dir * 0.01 * (1 - s * s));
+        cats[ring * RING + k] = 255;
+      }
+    }
+    positions[cap.center * 3] = 0;
+    positions[cap.center * 3 + 1] = cy;
+    positions[cap.center * 3 + 2] = rakeZ(cy) + cap.dir * 0.01;
+    cap.cy = cy;
+  }
+
+  // Materiales por vértice (lado derecho y copia al izquierdo).
+  const rearInfo = ringInfo[rings - 1];
+  const frontInfo = ringInfo[0];
+  for (let ring = 0; ring < totalRings; ring++) {
+    const isCap = ring >= rings;
+    const inf = !isCap ? ringInfo[ring] : ring < rings + capN ? frontInfo : rearInfo;
+    for (let k = 0; k <= HALF; k++) {
+      const v = ring * RING + k;
+      if (cats[v] === 255) {
+        const [x, y, z] = P(ring, k);
+        cats[v] = materialAt(x, y, z, k, inf, isCap ? null : ring);
+      }
+      if (k > 0 && k < HALF) cats[ring * RING + RING - k] = cats[v];
+    }
+  }
+  cats[frontCenter] = MAT.carroceria;
+  cats[rearCenter] = MAT.carroceria;
+
+  function materialAt(x, y, z, k, inf, ring) {
+    const { t, sec, slope } = inf;
+    const seg = SEG_OF[k];
+    const zona = SEGMENTS[seg].zona;
+    const isLow = zona === 'bajos';
+
+    if (isLow) return MAT.plastico;
+    if (zona === 'costado' && k < K.talonera + 2) return MAT.plastico; // faldón lateral
+    if (ring == null) return MAT.carroceria;
+
+    if (zona === 'ventanilla' && sec.gh > 0.12 && slope < 0.5 && k > K.cintura) {
+      if (base.puertas !== 2 && Math.abs(t - tB) < 0.012) return MAT.marco; // pilar B negro
+      return MAT.cristal;
+    }
+    if (zona === 'ventanilla' && k === K.cintura && sec.gh > 0.12 && slope < 0.5) return MAT.marco; // moldura de cintura
+    if (zona === 'techo' && slope > 0.45 && k > K.techo && sec.gh > 0.04 && sec.gh < ghMax * 0.88) return MAT.cristal;
+    if ((zona === 'costado' || zona === 'costadoAlto' || zona === 'hombro') && gapRings.has(ring) && k > K.talonera) return MAT.junta;
+    if (base.lona && t > base.lona[0] && t < base.lona[1] && (zona === 'ventanilla' || zona === 'techo')) return MAT.plastico; // lona
+    if (zona === 'techo' && sec.gh > ghMax * 0.6) return MAT.techo;
+    return MAT.carroceria;
+  }
+
+  // Juntas: hundidas un poco para que se lean como ranuras.
+  for (let ring = 0; ring < rings; ring++) {
+    for (let k = 0; k <= HALF; k++) {
+      if (cats[ring * RING + k] !== MAT.junta) continue;
+      const [x, y, z] = P(ring, k);
+      setVertex(ring, k, x - 0.004, y, z);
+    }
   }
 
   // Triángulos agrupados por material. El material de cada cuadrilátero es el
   // del vértice con menor índice de media sección, así ambos lados coinciden.
   const byMat = Array.from({ length: Object.keys(MAT).length }, () => []);
   const halfIdx = (r) => (r <= HALF ? r : RING - r);
-  for (let i = 0; i < rings - 1; i++) {
+  const strip = (ra, rb) => {
     for (let r = 0; r < RING; r++) {
       const rn = (r + 1) % RING;
-      const a = i * RING + r, b = i * RING + rn, c = (i + 1) * RING + r, d = (i + 1) * RING + rn;
+      const a = ra * RING + r, b = ra * RING + rn, c = rb * RING + r, d = rb * RING + rn;
       const ref = halfIdx(r) < halfIdx(rn) ? a : b;
-      byMat[cats[ref]].push(a, c, b, b, c, d);
+      const refIn = halfIdx(r) < halfIdx(rn) ? c : d;
+      // En las tapas manda el anillo interior (los faros y la parrilla se ven de frente).
+      const m = ra >= rings || rb >= rings ? cats[refIn] : cats[ref];
+      byMat[m].push(a, c, b, b, c, d);
     }
-  }
-  for (let r = 0; r < RING; r++) {
-    const rn = (r + 1) % RING;
-    byMat[MAT.carroceria].push(frontCenter, r, rn);
-    const o = (rings - 1) * RING;
-    byMat[MAT.carroceria].push(rearCenter, o + rn, o + r);
+  };
+  for (let i = 0; i < rings - 1; i++) strip(i, i + 1);
+  for (const cap of caps) {
+    // Del borde hacia dentro. El orden se invierte en el morro para que las
+    // caras miren hacia fuera.
+    let prev = cap.edge;
+    for (let j = 0; j < capN; j++) {
+      const ring = cap.first + j;
+      if (cap.dir > 0) strip(ring, prev); else strip(prev, ring);
+      prev = ring;
+    }
+    for (let r = 0; r < RING; r++) {
+      const rn = (r + 1) % RING;
+      const a = prev * RING + r, b = prev * RING + rn;
+      const m = cats[halfIdx(r) < halfIdx(rn) ? a : b];
+      if (cap.dir > 0) byMat[m].push(cap.center, a, b);
+      else byMat[m].push(cap.center, b, a);
+    }
   }
   const indices = [];
   const geometry = new THREE.BufferGeometry();
@@ -245,6 +366,10 @@ export function buildCar(base, { rings = 230 } = {}) {
     for (const v of list) indices.push(v);
   });
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  // UV planas vistas de frente (bastan para el panal de la parrilla).
+  const uv = new Float32Array(nVerts * 2);
+  for (let v = 0; v < nVerts; v++) { uv[v * 2] = positions[v * 3] * 9; uv[v * 2 + 1] = positions[v * 3 + 1] * 9; }
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
 
@@ -261,40 +386,58 @@ export function buildCar(base, { rings = 230 } = {}) {
       { nombre: 'Trasera', index: rearCenter },
     ],
     lateral: [
-      { nombre: 'Aleta delantera', index: vtx(0.12, SEG_START[4]) },
-      { nombre: 'Faro', index: vtx(0.03, SEG_START[3] + 2) },
-      { nombre: 'Puerta', index: vtx(0.48, SEG_START[3]) },
-      { nombre: 'Talonera', index: vtx(0.48, SEG_START[2]) },
-      { nombre: 'Aleta trasera', index: vtx(0.88, SEG_START[4]) },
-      { nombre: 'Piloto', index: vtx(0.97, SEG_START[3] + 2) },
-      { nombre: 'Techo lateral', index: vtx(tCab, SEG_START[6]) },
+      { nombre: 'Aleta delantera', index: vtx(0.12, K.hombro) },
+      { nombre: 'Faro', index: vtx(0.03, K.caracter - 1) },
+      { nombre: 'Puerta', index: vtx(0.48, K.costado) },
+      { nombre: 'Talonera', index: vtx(0.48, K.talonera) },
+      { nombre: 'Aleta trasera', index: vtx(0.88, K.hombro) },
+      { nombre: 'Piloto', index: vtx(0.97, K.caracter - 1) },
+      { nombre: 'Techo lateral', index: vtx(tCab, K.techo) },
     ],
   };
 
   const wheels = [];
   for (const t of base.ruedas.ejes) {
     const z = L / 2 - t * L;
-    const x = sampleCurve(base.semiAncho, t) - base.ruedas.ancho / 2 - 0.03;
+    const x = sectionPoints(base, t).w - base.ruedas.ancho / 2 - 0.025;
     wheels.push({ pos: new THREE.Vector3(x, base.ruedas.radio, z), lado: 1 });
     wheels.push({ pos: new THREE.Vector3(-x, base.ruedas.radio, z), lado: -1 });
   }
 
-  // Accesorios fijos que siguen a la carrocería: retrovisores y escapes.
+  // Punto de la superficie lateral (lado derecho) a la altura y en la estación t.
+  const sideAt = (t, y) => {
+    const ring = ringAt(t);
+    let best = null;
+    for (let k = K.talonera; k <= K.cintura; k++) {
+      const p = P(ring, k);
+      if (!best || Math.abs(p[1] - y) < Math.abs(best[1] - y)) best = p;
+    }
+    return best;
+  };
+
+  // Accesorios fijos que siguen a la carrocería: retrovisores, manillas y escapes.
   const extras = [];
+  const pair = (tipo, x, y, z) => {
+    extras.push({ tipo, pos: new THREE.Vector3(x, y, z), lado: 1 });
+    extras.push({ tipo, pos: new THREE.Vector3(-x, y, z), lado: -1 });
+  };
   {
-    const tm = tWs + 0.035;
+    const tm = tWs + 0.03;
     const sec = sectionPoints(base, tm);
-    const z = L / 2 - tm * L;
-    const x = sec.w * 0.8 + 0.04;
-    const y = sec.deck + 0.12;
-    extras.push({ tipo: 'retrovisor', pos: new THREE.Vector3(x, y, z), lado: 1 });
-    extras.push({ tipo: 'retrovisor', pos: new THREE.Vector3(-x, y, z), lado: -1 });
-    const te = 0.992;
+    pair('retrovisor', sec.w * 0.8 + 0.02, sec.deck + 0.1, L / 2 - tm * L);
+    // Manillas: cerca del borde trasero de cada puerta, bajo la línea de carácter.
+    const doors = base.puertas === 2 ? [tDoor1] : [tB, tDoor1];
+    for (const td of doors) {
+      const t = td - 0.07 / L * 1.2;
+      const s = sectionPoints(base, t);
+      const y = s.deck - Math.min(0.13, (s.deck - s.bot) * 0.22);
+      const p = sideAt(t, y);
+      pair('manilla', p[0], p[1], p[2]);
+    }
+    const te = 0.993;
     const se = sectionPoints(base, te);
-    const ze = L / 2 - te * L - 0.02;
-    const xe = se.w * 0.45;
-    extras.push({ tipo: 'escape', pos: new THREE.Vector3(xe, se.bot + 0.07, ze), lado: 1 });
-    extras.push({ tipo: 'escape', pos: new THREE.Vector3(-xe, se.bot + 0.07, ze), lado: -1 });
+    const ze = -L / 2 + 0.01;
+    pair('escape', se.w * 0.5, se.bot + 0.08, ze);
   }
 
   return { geometry, controlPoints, wheels, extras };
