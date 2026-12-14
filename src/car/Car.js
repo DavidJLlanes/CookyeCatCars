@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LoftBlock, bilinear } from './LoftBlock.js';
-import { SLOTS, STOCK_PARTS } from './parts/index.js';
-import { shape } from './parts/util.js';
+import { SLOTS, STOCK_PARTS } from '../parts/index.js';
+import { shape } from '../parts/util.js';
 import { buildWheel } from './wheels.js';
 
 // Coche modular: bloques low-poly, sus detalles encajados en caras, ruedas y

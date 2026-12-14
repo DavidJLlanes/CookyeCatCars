@@ -1,72 +1,58 @@
-import { serialize } from '../io/designStore.js';
+import { serialize, deserialize } from '../io/design.js';
 
-// Deshacer y rehacer.
-//
-// Tras cada cambio del diseño (con un pequeño retardo para agrupar los
-// arrastres) se guarda una instantánea completa. Deshacer carga la anterior.
+// Deshacer y rehacer: guarda una instantánea del diseño tras cada cambio.
 
-const LIMIT = 60;
+const MAX = 80;
 
 export class History {
   constructor(app) {
     this.app = app;
-    this.stack = [];
-    this.index = -1;
-    this.restoring = false;
-    this.timer = null;
-
-    app.events.on('design:changed', () => {
-      if (this.restoring) return;
-      clearTimeout(this.timer);
-      this.timer = setTimeout(() => this.snapshot(), 350);
-    });
+    this.reset();
+    app.events.on('design:changed', () => this.commit());
     window.addEventListener('keydown', (e) => {
-      if (e.target instanceof HTMLInputElement) return;
-      const mod = e.ctrlKey || e.metaKey;
-      if (!mod) return;
+      if (!(e.ctrlKey || e.metaKey) || e.target.closest?.('input, textarea')) return;
       const k = e.key.toLowerCase();
       if (k === 'z' && !e.shiftKey) { e.preventDefault(); this.undo(); }
-      if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); this.redo(); }
+      if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); this.redo(); }
     });
-    this.snapshot();
   }
 
-  snapshot() {
-    if (this.app.selection.gizmo.dragging) { // se espera a que termine el arrastre
-      this.timer = setTimeout(() => this.snapshot(), 200);
-      return;
-    }
-    const s = JSON.stringify(serialize(this.app));
-    if (s === this.stack[this.index]) return;
-    this.stack = this.stack.slice(0, this.index + 1);
-    this.stack.push(s);
-    if (this.stack.length > LIMIT) this.stack.shift();
-    this.index = this.stack.length - 1;
-    this.app.events.emit('history:changed', this.state());
+  reset() {
+    this.stack = [JSON.stringify(serialize(this.app))];
+    this.index = 0;
+    this.emit();
   }
+
+  commit() {
+    if (this.restoring) return;
+    const snap = JSON.stringify(serialize(this.app));
+    if (snap === this.stack[this.index]) return;
+    this.stack.length = this.index + 1;
+    this.stack.push(snap);
+    if (this.stack.length > MAX) this.stack.shift();
+    this.index = this.stack.length - 1;
+    this.emit();
+  }
+
+  go(i) {
+    if (i < 0 || i >= this.stack.length) return;
+    this.index = i;
+    this.restoring = true;
+    deserialize(this.app, JSON.parse(this.stack[i]));
+    this.app.panel?.refresh(true);
+    this.restoring = false;
+    this.app.events.emit('design:changed'); // autoguardado
+    this.emit();
+  }
+
+  undo() { this.go(this.index - 1); }
+  redo() { this.go(this.index + 1); }
 
   state() {
     return { canUndo: this.index > 0, canRedo: this.index < this.stack.length - 1 };
   }
 
-  restore(i) {
-    clearTimeout(this.timer);
-    this.restoring = true;
-    try {
-      this.index = i;
-      this.app.load(JSON.parse(this.stack[i]));
-    } finally {
-      // Los eventos que lance la carga no deben crear instantáneas nuevas.
-      setTimeout(() => { this.restoring = false; }, 0);
-    }
+  emit() {
     this.app.events.emit('history:changed', this.state());
-  }
-
-  undo() {
-    if (this.index > 0) this.restore(this.index - 1);
-  }
-
-  redo() {
-    if (this.index < this.stack.length - 1) this.restore(this.index + 1);
   }
 }

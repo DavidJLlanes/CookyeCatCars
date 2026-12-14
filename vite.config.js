@@ -6,7 +6,5 @@ export default defineConfig({
   base: './',
   build: {
     chunkSizeWarningLimit: 1500,
-    // Dos páginas: el editor (index.html) y el prototipo modular (modular.html).
-    rollupOptions: { input: { main: 'index.html', clasico: 'clasico.html' } },
   },
 });

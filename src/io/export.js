@@ -1,6 +1,6 @@
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { STLExporter } from 'three/addons/exporters/STLExporter.js';
-import { download, slug } from '../../io/files.js';
+import { download, slug } from './files.js';
 
 // Exportar el coche como modelo 3D (GLB para Blender, STL para impresión 3D)
 // y capturas de imagen. Las ayudas del editor se ocultan mientras tanto.

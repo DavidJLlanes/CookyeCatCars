@@ -1,30 +1,9 @@
 // Tutorial de bienvenida (solo la primera vez) y lista de atajos.
-// Para cambiar los pasos, edita STEPS.
-
-const KEY = 'cookyecatcars:tutorialVisto';
-
-const STEPS = [
-  { t: 'Bienvenido a CookyeCat Cars', d: 'Diseña tu coche partiendo de una base: deforma la carrocería, añade piezas, píntalo, decóralo y saca un render final.' },
-  { t: 'Elige la base', d: 'En el panel, sección <b>Coche</b>, elige entre ocho bases: compacto, berlina, familiar, coupé, deportivo, monovolumen, SUV y pickup.' },
-  { t: 'Deforma con los puntos azules', d: 'Toca o haz clic en un punto azul y arrastra sus flechas. Con <b>Simetría</b>, el otro lado se mueve en espejo.' },
-  { t: 'Esculpe a mano', d: 'Activa el <b>pincel</b> 🖌 y arrastra sobre la carrocería para sacar, hundir, suavizar o aplanar.' },
-  { t: 'Piezas y vinilos', d: 'Añade alerones, faldones, tomas de aire… y vinilos como franjas, dorsales o tu propia imagen.' },
-  { t: 'Guarda y comparte', d: 'Todo se guarda solo. En <b>Guardar y compartir</b> tienes Mis diseños, enlace para compartir y exportar a 3D. En <b>Imagen y render</b>, el render final.' },
-];
-
-const SHORTCUTS = [
-  ['Ctrl+Z / Ctrl+Y', 'Deshacer / rehacer'],
-  ['1 – 6', 'Vistas de cámara'],
-  ['B', 'Pincel de escultura'],
-  ['[ / ]', 'Tamaño del pincel'],
-  ['W / E / R', 'Mover / girar / escalar pieza'],
-  ['Supr', 'Eliminar pieza o vinilo'],
-  ['Esc', 'Deseleccionar o cancelar'],
-];
+// Los pasos y atajos llegan como opciones (ver tutorialSteps.js).
 
 export class Tutorial {
-  /** Opciones: { steps, shortcuts, key } para usar otros pasos y atajos. */
-  constructor({ steps = STEPS, shortcuts = SHORTCUTS, key = KEY } = {}) {
+  /** Opciones: { steps, shortcuts, key } (clave de localStorage para «ya visto»). */
+  constructor({ steps, shortcuts, key }) {
     Object.assign(this, { steps, shortcuts, key });
     const el = document.createElement('div');
     el.className = 'tutorial';

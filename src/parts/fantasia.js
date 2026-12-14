@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { box, cyl, tube, pair, capPoint } from './util.js';
-import { radialTexture } from '../../core/studio.js';
+import { radialTexture } from '../core/studio.js';
 
 // Piezas de fantasía: cosas que un coche normal no lleva. Adornos de techo,
 // del morro y de la cola, alas, bujes de rueda y neón bajo el coche.

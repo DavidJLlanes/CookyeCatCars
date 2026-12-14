@@ -1,5 +1,5 @@
 // Mis diseños: diseños guardados con nombre en el navegador.
-// library(clave) crea una biblioteca propia (el editor modular usa otra).
+// library(clave) crea una biblioteca guardada con esa clave.
 
 export function library(KEY) {
   const readAll = () => {
@@ -17,9 +17,3 @@ export function library(KEY) {
     remove: (nombre) => { const all = readAll(); delete all[nombre]; writeAll(all); },
   };
 }
-
-const clasico = library('cookyecatcars:biblioteca');
-export const listDesigns = clasico.list;
-export const saveDesign = clasico.save;
-export const getDesign = clasico.get;
-export const deleteDesign = clasico.remove;

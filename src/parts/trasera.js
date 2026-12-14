@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { box, cyl, pair } from './util.js';
-import { buildWheel } from '../wheels.js';
+import { buildWheel } from '../car/wheels.js';
 
 // Paragolpes traseros, escapes y rueda de repuesto.
 

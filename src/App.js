@@ -1,26 +1,27 @@
-import { EventBus } from '../core/EventBus.js';
-import { Viewport } from '../core/Viewport.js';
-import { ModularCar } from './Car.js';
+import { EventBus } from './core/EventBus.js';
+import { Viewport } from './core/Viewport.js';
+import { ModularCar } from './car/Car.js';
 import { BASES, DEFAULT_BASE } from './bases/index.js';
-import { createMaterials, applyDesign } from './materials.js';
+import { createMaterials, applyDesign } from './car/materials.js';
 import { Handles } from './editor/Handles.js';
 import { History } from './editor/History.js';
 import { serialize, deserialize, enableAutosave, loadLocal } from './io/design.js';
-import { readSharedDesign } from '../io/share.js';
+import { readSharedDesign } from './io/share.js';
 import { Panel } from './ui/Panel.js';
 import { Toolbar } from './ui/Toolbar.js';
 import { InfoBox } from './ui/InfoBox.js';
-import { Tutorial } from '../ui/Tutorial.js';
-import { TUTORIAL } from './ui/tutorial.js';
+import { Tutorial } from './ui/Tutorial.js';
+import { TUTORIAL } from './ui/tutorialSteps.js';
 
 // Editor de coches modular low-poly: crea los módulos y los conecta.
 //
+//   core/     escena, cámara, luces y eventos
+//   car/      el coche: bloques (LoftBlock), materiales, ruedas y pinturas
 //   bases/    medidas de cada base y generador de bloques
 //   parts/    catálogo de piezas por ranuras
 //   editor/   puntos arrastrables e historial
 //   io/       guardar, cargar, compartir y exportar
 //   ui/       panel, barra de herramientas y ayudas
-//   Car.js, LoftBlock.js, materials.js, wheels.js   el coche en sí
 
 export const DEFAULT_DESIGN = {
   nombre: 'Mi coche',
