@@ -67,6 +67,19 @@ export function shape(car) {
     parDelantero: { z: pf[0][0].z, fondo: pf[1][0].z, y0: pf[0][0].y, y1: pf[0][4].y, w: pf[0][1].x },
     parTrasero: { z: pr[1][0].z, fondo: pr[0][0].z, y0: pr[1][0].y, y1: pr[1][4].y, w: pr[1][1].x },
     ruedas: w,
+    /**
+     * Borde de la cola donde se ponen los alerones: entre los dos últimos
+     * anillos de la carrocería (t de 0 a 1) o, en el pickup, sobre el portón.
+     * { y, z, w (semiancho), fin (z del final) }
+     */
+    deck: (t = 0.55) => {
+      if (b.porton) {
+        const v = b.porton.verts;
+        return { y: v[0][3].y, z: (v[0][3].z + v[1][3].z) / 2 + 0.05, w: v[0][2].x, fin: v[1][3].z };
+      }
+      const p = new V3().lerpVectors(body[last - 1][4], body[last][4], t);
+      return { y: p.y, z: p.z, w: body[last - 1][3].x, fin: body[last][4].z };
+    },
   };
 }
 

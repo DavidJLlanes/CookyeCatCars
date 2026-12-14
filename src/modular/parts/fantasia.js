@@ -199,9 +199,9 @@ export const adornoFrontal = {
       construir: (s, m) => {
         const p = s.parDelantero;
         const g = new THREE.Group();
-        const W = s.ancho * 2.5, z = p.z + 0.38;
-        g.add(box(W, 0.4, 0.04, m.accesorio, [0, p.y0 + 0.12, z], [-0.25, 0.25, 0]));
-        g.add(box(W, 0.04, 0.08, m.metal, [0, p.y0 - 0.06, z + 0.06], [0, 0.25, 0]));
+        const W = s.ancho * 2.25, z = p.z + 0.36;
+        g.add(box(W, 0.4, 0.04, m.accesorio, [0, p.y0 + 0.12, z], [-0.25, 0.12, 0]));
+        g.add(box(W, 0.04, 0.08, m.metal, [0, p.y0 - 0.06, z + 0.06], [0, 0.12, 0]));
         g.add(pair((sx) => tube([sx * p.w * 0.5, p.y0 + 0.1, p.z], [sx * p.w * 0.45, p.y0 + 0.1, z - 0.05], 0.03, m.metal)));
         return g;
       },
@@ -232,7 +232,7 @@ export const adornoTrasero = {
       nombre: 'Cohete',
       construir: (s, m) => {
         const c = s.cola;
-        const y = (c[1].y + c[3].y) / 2 + 0.25, z = c[4].z;
+        const y = (c[1].y + c[3].y) / 2, z = c[0].z - 0.12;
         const g = new THREE.Group();
         g.add(cyl(0.15, 0.15, 0.7, 10, m.metal, [0, y, z + 0.2], 'z'));
         g.add(cyl(0.12, 0.17, 0.15, 10, M.negro(), [0, y, z - 0.2], 'z'));
@@ -295,13 +295,21 @@ export const alas = {
     },
     angel: {
       nombre: 'De ángel',
+      // Plumas en abanico que salen del borde del techo.
       construir: (s) => {
         const r = roof(s);
         return pair((sx) => {
           const g = new THREE.Group();
-          for (let i = 0; i < 4; i++) {
-            g.add(box(0.5 - i * 0.08, 0.04, 0.14, M.blanco(), [sx * (r.w + 0.15 + i * 0.02), r.y - 0.05 + i * 0.1, r.z - i * 0.06], [0.2, 0, sx * (0.5 + i * 0.12)]));
-          }
+          g.position.set(sx * r.w * 0.95, r.y - 0.04, r.z);
+          g.scale.x = sx;
+          const largos = [1.1, 0.95, 0.8, 0.65, 0.5];
+          largos.forEach((L, i) => {
+            const pluma = new THREE.Group();
+            pluma.rotation.z = -0.05 + i * 0.22;
+            pluma.position.z = 0.12 - i * 0.07;
+            pluma.add(box(L, 0.035, 0.2, M.blanco(), [L / 2, 0, 0], [0.15, 0, 0]));
+            g.add(pluma);
+          });
           return g;
         });
       },

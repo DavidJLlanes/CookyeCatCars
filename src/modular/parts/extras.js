@@ -154,7 +154,7 @@ export const accesorioTrasero = {
       nombre: 'Escalera',
       construir: (s, m) => {
         const c = s.cola, r = s.cab[s.cab.length - 1];
-        const x = -c[1].x * 0.95, z = Math.min(c[2].z, r[2].z) - 0.06;
+        const x = -(c[2].x - 0.2), z = Math.min(c[2].z, r[2].z) - 0.06;
         const y0 = c[1].y + 0.05, y1 = s.cab[2][2].y + 0.02;
         const g = new THREE.Group();
         for (const dx of [-0.12, 0.12]) g.add(tube([x + dx, y0, z], [x + dx, y1, z], 0.016, m.metal));
@@ -167,8 +167,9 @@ export const accesorioTrasero = {
     bidones: {
       nombre: 'Bidones',
       construir: (s, m) => {
-        const c = s.cola;
-        const y = (c[1].y + c[3].y) / 2, z = c[0].z - 0.1, x = c[1].x * 0.95;
+        // De pie sobre el paragolpes trasero, en las esquinas.
+        const p = s.parTrasero;
+        const y = p.y1 + 0.16, z = p.z + 0.12, x = p.w * 0.72;
         return pair((sx) => {
           const g = new THREE.Group();
           g.add(box(0.16, 0.3, 0.1, m.rojo, [sx * x, y, z]));
