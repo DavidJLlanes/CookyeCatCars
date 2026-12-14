@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { device } from '../core/device.js';
 
 // Puntos de control visibles (esferas) para deformar la carrocería.
 
 const matNormal = new THREE.MeshBasicMaterial({ color: '#1f7aff', depthTest: false, transparent: true, opacity: 0.85 });
 const matSel = new THREE.MeshBasicMaterial({ color: '#ff7a00', depthTest: false });
 const matMirror = new THREE.MeshBasicMaterial({ color: '#ffb366', depthTest: false, transparent: true, opacity: 0.85 });
-const sphere = new THREE.SphereGeometry(0.045, 16, 12);
+const sphere = new THREE.SphereGeometry(device.touch ? 0.075 : 0.045, 16, 12); // más grandes para el dedo
 
 export class ControlPoints {
   constructor(app) {

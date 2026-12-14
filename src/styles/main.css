@@ -29,3 +29,55 @@ html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, 
 }
 .render-actions button:disabled { opacity: 0.4; cursor: default; }
 .render-actions button[data-act="download"]:not(:disabled) { background: #ff7a00; }
+
+/* ---- Barra de herramientas ---- */
+.toolbar {
+  position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 12;
+  display: flex; gap: 4px; padding: 5px; border-radius: 12px;
+  background: rgba(20, 22, 26, 0.85); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+.toolbar button {
+  width: 38px; height: 38px; border: 0; border-radius: 8px; background: transparent;
+  color: #f2f3f5; font-size: 18px; line-height: 1; cursor: pointer;
+}
+.toolbar button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); }
+.toolbar button:disabled { opacity: 0.35; cursor: default; }
+.toolbar button.on { background: #ff7a00; }
+.toast { top: 64px; }
+
+/* ---- Tutorial y ayuda ---- */
+.tutorial {
+  position: fixed; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center;
+  background: rgba(10, 12, 16, 0.45); padding: 16px;
+}
+.tutorial.visible { display: flex; }
+.tutorial-card {
+  width: min(420px, 100%); padding: 20px 22px; border-radius: 14px; background: #1c1f24; color: #f2f3f5;
+  font-size: 14px; line-height: 1.5; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+}
+.tutorial-card h2 { margin: 4px 0 8px; font-size: 19px; }
+.tutorial-card a { color: #ffb366; }
+.tutorial-step { color: #9aa1ab; font-size: 12px; }
+.tutorial-actions { display: flex; gap: 8px; margin-top: 16px; align-items: center; }
+.tutorial-actions span { flex: 1; }
+.tutorial-actions button {
+  padding: 8px 14px; border: 0; border-radius: 8px; background: #33373e; color: #fff; font: inherit; cursor: pointer;
+}
+.tutorial-actions button.primary { background: #ff7a00; }
+.shortcuts { border-collapse: collapse; width: 100%; }
+.shortcuts td { padding: 4px 6px; border-bottom: 1px solid #2c3036; }
+kbd { background: #33373e; border-radius: 4px; padding: 1px 6px; font-family: inherit; font-size: 12px; }
+
+/* ---- Móvil: el panel pasa a ser una hoja inferior plegable ---- */
+.is-compact .lil-gui.lil-root, .is-compact .lil-gui.root {
+  position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: 100% !important;
+  max-height: 55vh; overflow-y: auto; border-radius: 14px 14px 0 0; z-index: 14;
+  --widget-height: 30px; --font-size: 14px; --input-font-size: 16px; --padding: 6px; --spacing: 6px;
+}
+.is-compact .lil-gui.hidden-sheet { display: none; }
+.is-compact #info {
+  left: 8px; right: 8px; top: 64px; bottom: auto; max-width: none; font-size: 12px; padding: 8px 10px;
+}
+.is-compact .render-overlay { left: 8px; right: 8px; top: 64px; width: auto; }
+.is-touch .lil-gui { --widget-height: 30px; }
+.is-compact .toolbar button { width: 36px; height: 36px; font-size: 17px; }

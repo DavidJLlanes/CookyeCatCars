@@ -4,6 +4,7 @@ import { RIM_STYLES } from '../model/wheels.js';
 import { PAINT_FINISHES, PALETTE, GLASS_TINTS, TRIM_OPTIONS, LIGHT_TINTS } from '../model/paints.js';
 import { ENVIRONMENTS } from '../core/environments.js';
 import { VIEWS } from '../core/Viewport.js';
+import { device } from '../core/device.js';
 import { TOOLS } from '../editor/SculptBrush.js';
 import { DECALS } from '../decals/catalog.js';
 import { shrinkImage } from '../decals/textures.js';
@@ -27,7 +28,6 @@ export class Panel {
   constructor(app) {
     this.app = app;
     this.gui = new GUI({ title: 'CookyeCat Cars' });
-    this.buildHistory();
     this.buildCar();
     this.buildPaint();
     this.buildDetails();
@@ -42,23 +42,16 @@ export class Panel {
     this.buildSelectedDecal();
     this.buildDesign();
     this.buildRender();
+    // En pantallas estrechas el panel empieza oculto y se abre desde la barra.
+    if (device.compact) this.gui.domElement.classList.add('hidden-sheet');
+  }
+
+  toggleSheet() {
+    this.gui.domElement.classList.toggle('hidden-sheet');
   }
 
   refresh() {
     this.gui.controllersRecursive().forEach((c) => c.updateDisplay());
-  }
-
-  buildHistory() {
-    const { app } = this;
-    const undo = this.gui.add({ undo: () => app.history.undo() }, 'undo').name('↶ Deshacer (Ctrl+Z)');
-    const redo = this.gui.add({ redo: () => app.history.redo() }, 'redo').name('↷ Rehacer (Ctrl+Y)');
-    app.events.on('history:changed', ({ canUndo, canRedo }) => {
-      undo.enable(canUndo);
-      redo.enable(canRedo);
-      this.refresh();
-    });
-    undo.disable();
-    redo.disable();
   }
 
   buildBrush() {

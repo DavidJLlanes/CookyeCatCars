@@ -8,6 +8,8 @@ import { ControlPoints } from '../editor/ControlPoints.js';
 import { PartsManager } from '../parts/PartsManager.js';
 import { Panel } from '../ui/Panel.js';
 import { InfoBox } from '../ui/InfoBox.js';
+import { Toolbar } from '../ui/Toolbar.js';
+import { Tutorial } from '../ui/Tutorial.js';
 import { enableAutosave, loadLocal, deserialize } from '../io/designStore.js';
 import { readSharedDesign } from '../io/share.js';
 import { FinalRender } from '../render/FinalRender.js';
@@ -70,7 +72,13 @@ export class App {
     this.info = new InfoBox(this, infoEl);
     enableAutosave(this);
     this.history = new History(this);
+    this.tutorial = new Tutorial();
+    this.toolbar = new Toolbar(this, {
+      onHelp: () => this.tutorial.openHelp(),
+      onTogglePanel: () => this.panel.toggleSheet(),
+    });
     this.viewport.start();
+    this.tutorial.maybeShow();
 
     // Un enlace compartido (#d=…) tiene prioridad sobre el diseño autoguardado.
     readSharedDesign().then((data) => {

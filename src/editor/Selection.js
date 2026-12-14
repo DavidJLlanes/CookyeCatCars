@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
+import { device } from '../core/device.js';
 
 // Selección y gizmo de transformación únicos para todo el editor.
 //
@@ -24,7 +25,7 @@ export class Selection {
     this.enabled = true; // el pincel de escultura la desactiva mientras se usa
 
     const tc = new TransformControls(viewport.camera, viewport.canvas);
-    tc.setSize(0.8);
+    tc.setSize(device.touch ? 1.25 : 0.8); // más grande con el dedo
     viewport.scene.add(tc.getHelper());
     tc.addEventListener('dragging-changed', (e) => {
       viewport.orbit.enabled = !e.value;

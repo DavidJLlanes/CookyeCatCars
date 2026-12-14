@@ -25,6 +25,9 @@ Diseñador de coches 3D en el navegador. Partes de una base (berlina, deportivo 
 - **Deshacer / Rehacer**: **Ctrl+Z** y **Ctrl+Y** (o Ctrl+Mayús+Z).
 - **Vistas**: teclas **1** a **6** (3/4, frontal, lateral, trasera, 3/4 trasera y cenital).
 - **Esc** deselecciona.
+- **Barra de herramientas** (arriba): deshacer, rehacer, mostrar puntos, pincel, cambiar vista, captura y ayuda.
+- **Ayuda**: la primera visita muestra un tutorial de 6 pasos; el botón **?** lo reabre junto con la tabla de atajos.
+- **Móvil y tableta**: el panel se abre como hoja inferior con el botón **☰**; puntos y gizmos son más grandes al tocar, y la calidad gráfica se ajusta al dispositivo.
 
 ## Desarrollo
 
@@ -40,7 +43,7 @@ npm run build    # genera dist/
 src/
   main.js                arranque
   core/                  App (une los módulos), Viewport (escena y bucle), EventBus,
-                         environments.js (entornos de luz)
+                         environments.js (entornos de luz), device.js (táctil y pantalla compacta)
   model/
     bases/               una base por archivo + index.js (formato documentado ahí)
     bodyGenerator.js     genera la malla simétrica de una base y su marco de medidas
@@ -64,7 +67,8 @@ src/
     catalog.js           catálogo de vinilos (formato documentado ahí)
     textures.js          dibujos de los vinilos (canvas)
     DecalManager.js      proyección, anclaje, simetría y guardado
-  ui/                    panel (lil-gui), ayuda, avisos y ventana del render
+  ui/                    panel (lil-gui), Toolbar (barra superior), Tutorial (tutorial y atajos),
+                         avisos y ventana del render
   io/
     designStore.js       formato JSON del diseño y autoguardado
     library.js           Mis diseños (guardados con nombre)
@@ -122,3 +126,4 @@ La app usa rutas relativas, así que funciona servida desde cualquier subcarpeta
 4. ✅ Guardar, compartir y render final: Mis diseños, enlace para compartir, JSON, GLB, STL, captura y path tracing.
 5. ✅ Edición avanzada: pincel de escultura con simetría, deshacer/rehacer y vistas de cámara.
 6. ✅ Vinilos y decoración: catálogo de vinilos, imagen propia y ajustes por vinilo.
+7. ✅ Móvil y usabilidad: panel como hoja inferior, barra de herramientas, controles táctiles, tutorial y atajos.

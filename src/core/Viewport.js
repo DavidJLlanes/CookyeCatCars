@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ENVIRONMENTS } from './environments.js';
+import { device } from './device.js';
 
 // Escena 3D: renderizador, cámara, luces, suelo y bucle de dibujo.
 
@@ -18,7 +19,8 @@ export const VIEWS = {
 export class Viewport {
   constructor(container) {
     const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // En móvil se limita la resolución interna para ir fluido.
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, device.mobile ? 1.5 : 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -39,11 +41,12 @@ export class Viewport {
     orbit.maxPolarAngle = Math.PI * 0.49;
     orbit.minDistance = 2.5;
     orbit.maxDistance = 15;
+    if (device.compact) camera.position.multiplyScalar(1.35); // más lejos: el coche cabe en vertical
 
     const sun = new THREE.DirectionalLight('#ffffff', 2.2);
     sun.position.set(4, 8, 3);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.setScalar(device.mobile ? 1024 : 2048);
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.02;
     Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, far: 40 });
