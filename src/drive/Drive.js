@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildTrack, onTrack, TRACK } from './Track.js';
 import { device } from '../core/device.js';
+import { sound } from '../core/sound.js';
 
 // Modo conducir: el coche diseñado da vueltas a un circuito. Física arcade
 // (velocidad, giro según la batalla), cámara de persecución, ruedas que
@@ -99,6 +100,7 @@ export class Drive {
     window.addEventListener('keydown', this.onKey);
     window.addEventListener('keyup', this.onKey);
     vp.renderOverride = () => this.frame();
+    sound.startEngine();
   }
 
   exit() {
@@ -111,6 +113,7 @@ export class Drive {
     window.removeEventListener('keydown', this.onKey);
     window.removeEventListener('keyup', this.onKey);
     vp.renderOverride = null;
+    sound.stopEngine();
     vp.scene.remove(this.track);
     this.track.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
     this.track = null;
@@ -164,6 +167,7 @@ export class Drive {
     if (v > max) v = Math.max(max, v - D.freno * dt); // al salirse frena poco a poco
     v = Math.max(-D.marchaAtras, v);
     this.speed = v;
+    sound.setEngine(Math.min(1, Math.abs(v) / D.maxima), i.arriba ? 1 : 0);
 
     // La dirección vuelve sola al centro; con velocidad gira menos (más estable).
     const want = (i.izquierda ? 1 : 0) - (i.derecha ? 1 : 0);

@@ -5,9 +5,13 @@ import { BASES, DEFAULT_BASE } from './bases/index.js';
 import { SLOTS, conflictsWith } from './parts/index.js';
 import { randomDesign, randomParts, randomName } from './car/random.js';
 import { toast } from './ui/Toast.js';
+import { sound } from './core/sound.js';
 import { createMaterials, applyDesign } from './car/materials.js';
 import { Handles } from './editor/Handles.js';
 import { History } from './editor/History.js';
+import { Picker } from './editor/Picker.js';
+import { STICKER_DEFAULT } from './car/stickers.js';
+import { ModularCar as StockCar } from './car/Car.js';
 import { serialize, deserialize, enableAutosave, loadLocal, UI_ONLY } from './io/design.js';
 import { readSharedDesign } from './io/share.js';
 import { Panel } from './ui/Panel.js';
@@ -53,6 +57,9 @@ export const DEFAULT_DESIGN = {
   entorno: 'estudioClaro',
   piezas: {}, // { ranura: variante | null } cambios sobre las de serie
   posPiezas: {}, // { ranura: { y, z, s } } ajuste fino de cada pieza
+  colorPiezas: {}, // { ranura: '#color' } piezas con su propio color
+  pegatinas: [], // ver car/stickers.js
+  origen: null, // { id, nombre, autor } si es una remezcla de la galería
   // Solo interfaz (no se guardan con el diseño, ver io/design.js):
   verPuntos: true,
   verRejilla: false,
@@ -70,6 +77,8 @@ export class App {
     this.viewport = new Viewport(viewportEl);
     this.car = null;
     this.handles = new Handles(this);
+    this.picker = new Picker(this);
+    this.stickerTemplate = { ...STICKER_DEFAULT }; // la próxima pegatina (la edita el panel)
 
     this.loadBase(this.design.base);
     this.load(loadLocal());
@@ -120,7 +129,7 @@ export class App {
     }
     this.car = new ModularCar(BASES[id], this.materials, {
       llantas: d.llantas, neumaticos: d.neumaticos, suspension: d.suspension, piezas: d.piezas,
-      posPiezas: d.posPiezas, numero: d.numero,
+      posPiezas: d.posPiezas, colorPiezas: d.colorPiezas, numero: d.numero, pegatinas: d.pegatinas,
     });
     if (forma) this.car.setShape(forma);
     this.viewport.scene.add(this.car.group);
@@ -145,6 +154,7 @@ export class App {
     this.viewport.grid.visible = d.verRejilla;
     this.viewport.setShowroom({ plataforma: d.plataforma, girar: d.girar, luces: d.lucesColor });
     this.car.group.position.y = this.viewport.floorY;
+    if (Object.keys(d.colorPiezas ?? {}).length) this.car.update(); // sus copias de material siguen al acabado
     this.viewport.orbit.target.y = (BASES[d.base].camara?.alto ?? 0.7) + this.viewport.floorY;
   }
 
@@ -153,6 +163,7 @@ export class App {
     this.car.setParts(piezas);
     this.handles.rebuild();
     this.events.emit('parts:changed');
+    sound.pop();
     this.changed();
   }
 
@@ -187,6 +198,68 @@ export class App {
     this.car.setPartOffsets(pos);
   }
 
+  /** Color propio de una pieza ('#color') o null para volver al suyo. */
+  setPartColor(slot, color) {
+    const c = { ...this.design.colorPiezas };
+    if (color) c[slot] = color;
+    else delete c[slot];
+    this.design.colorPiezas = c;
+    this.car.design.colorPiezas = c;
+    this.car.update();
+  }
+
+  // ---- Pegatinas (car/stickers.js) ----
+
+  setStickers(list) {
+    this.design.pegatinas = list;
+    this.car.design.pegatinas = list;
+    this.car.updateStickers();
+    this.events.emit('stickers:changed');
+    this.changed();
+  }
+
+  /** Añade una pegatina con la plantilla del panel en { p, n }. Devuelve su índice. */
+  addSticker(pos) {
+    const list = [...this.design.pegatinas, { ...this.stickerTemplate, ...pos }];
+    sound.pop();
+    this.setStickers(list);
+    this.events.emit('sticker:picked', list.length - 1);
+    return list.length - 1;
+  }
+
+  updateSticker(i, cambios) {
+    const list = this.design.pegatinas.map((s, k) => (k === i ? { ...s, ...cambios } : s));
+    this.setStickers(list);
+  }
+
+  removeSticker(i) {
+    sound.remove();
+    this.setStickers(this.design.pegatinas.filter((_, k) => k !== i));
+  }
+
+  /**
+   * Comparar con la base de serie: mientras está activo se ve la base sin
+   * deformar y con sus piezas de serie, en lugar del diseño.
+   */
+  compare(on) {
+    const vp = this.viewport;
+    if (on && !this.stockCar && !this.drive?.active) {
+      const d = this.design;
+      const b = BASES[d.base];
+      this.stockCar = new StockCar(b, this.materials, { llantas: b.llantas, neumaticos: b.neumaticos });
+      this.stockCar.group.position.y = vp.floorY;
+      this.car.group.visible = false;
+      vp.scene.add(this.stockCar.group);
+      document.body.classList.add('comparing');
+    } else if (!on && this.stockCar) {
+      vp.scene.remove(this.stockCar.group);
+      this.stockCar.dispose();
+      this.stockCar = null;
+      this.car.group.visible = true;
+      document.body.classList.remove('comparing');
+    }
+  }
+
   /** Coche al azar: base, colores, ruedas y piezas (ver car/random.js). */
   randomize() {
     const keepUI = Object.fromEntries(UI_ONLY.map((k) => [k, this.design[k]]));
@@ -194,6 +267,7 @@ export class App {
     this.loadBase(this.design.base);
     this.design.piezas = randomParts(this.car);
     this.design.nombre = randomName();
+    sound.random();
     this.car.setParts(this.design.piezas);
     this.handles.rebuild();
     this.applyLook();

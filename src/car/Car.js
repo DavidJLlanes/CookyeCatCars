@@ -4,6 +4,7 @@ import { SLOTS, STOCK_PARTS } from '../parts/index.js';
 import { shape } from '../parts/util.js';
 import { buildWheel } from './wheels.js';
 import { mergeByMaterial } from './merge.js';
+import { buildStickers } from './stickers.js';
 
 // Coche modular: bloques low-poly, sus detalles encajados en caras, ruedas y
 // piezas por ranuras. Todo se recalcula a partir de los vértices de los
@@ -75,7 +76,7 @@ function disposeTree(obj) {
 
 export class ModularCar {
   /**
-   * opciones: { llantas, neumaticos, suspension, piezas, posPiezas, numero }
+   * opciones: { llantas, neumaticos, suspension, piezas, posPiezas, colorPiezas, numero, pegatinas }
    * piezas: { ranura: variante | null } cambios sobre las de serie.
    */
   constructor(base, materials, opciones = {}) {
@@ -87,7 +88,9 @@ export class ModularCar {
     this.partsGroup = new THREE.Group();
     this.wheelGroup = new THREE.Group();
     this.group.add(this.body, this.wheelGroup);
-    this.body.add(this.partsGroup);
+    this.stickerGroup = new THREE.Group();
+    this.body.add(this.partsGroup, this.stickerGroup);
+    this.slotMaterials = new Map(); // materiales con el color propio de una pieza
 
     this.blocks = base.bloques.map((def) => new LoftBlock(def));
     this.byId = Object.fromEntries(this.blocks.map((b) => [b.id, b]));
@@ -172,11 +175,46 @@ export class ModularCar {
     if (!this.active) return;
     const s = shape(this);
     for (const [slot, v] of Object.entries(this.active)) {
-      const obj = this.placePart(slot, mergeByMaterial(SLOTS[slot].variantes[v].construir(s, this.materials, this)));
+      const obj = this.placePart(slot, this.paintPart(slot, mergeByMaterial(SLOTS[slot].variantes[v].construir(s, this.materials, this))));
       obj.traverse((o) => { if (o.isMesh && !o.userData.sinSombra) o.castShadow = true; });
       obj.userData.ranura = slot;
       this.partsGroup.add(obj);
     }
+    this.updateStickers();
+  }
+
+  /** Vuelve a proyectar las pegatinas sobre la forma actual. */
+  updateStickers() {
+    disposeTree(this.stickerGroup);
+    this.stickerGroup.clear();
+    this.stickerGroup.add(buildStickers(this, this.design.pegatinas ?? []));
+  }
+
+  /**
+   * Color propio de una pieza (design.colorPiezas[ranura]): sus materiales
+   * pintables pasan a una copia con ese color. Luces, cristales, neones y
+   * neumáticos no cambian.
+   */
+  paintPart(slot, obj) {
+    const color = this.design.colorPiezas?.[slot];
+    if (!color) return obj;
+    const m = this.materials;
+    const pintables = new Set([m.pintura, m.techo, m.plastico, m.metal, m.cromo, m.accesorio, m.rojo, m.tela, m.franja, m.aleta, m.paragolpes]);
+    obj.traverse((o) => {
+      if (!o.isMesh || !pintables.has(o.material)) return;
+      const key = `${slot}|${o.material.uuid}`;
+      let mat = this.slotMaterials.get(key);
+      if (!mat) {
+        mat = o.material.clone();
+        this.slotMaterials.set(key, mat);
+      }
+      const flat = mat.flatShading;
+      mat.copy(o.material);
+      mat.color.set(color);
+      if (flat !== mat.flatShading) mat.needsUpdate = true;
+      o.material = mat;
+    });
+    return obj;
   }
 
   /**
@@ -242,5 +280,6 @@ export class ModularCar {
 
   dispose() {
     disposeTree(this.group);
+    for (const m of this.slotMaterials.values()) m.dispose();
   }
 }

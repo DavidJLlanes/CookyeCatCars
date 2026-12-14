@@ -9,3 +9,9 @@ const app = new App({
 
 // Acceso desde la consola del navegador, útil para depurar.
 window.cookyecat = app;
+
+// App instalable y sin conexión (public/sw.js). Solo en la versión publicada:
+// en desarrollo la caché estorbaría.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}

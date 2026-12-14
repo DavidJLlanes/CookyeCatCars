@@ -115,7 +115,7 @@ body.driving .lil-gui, body.driving .toolbar, body.driving #info, body.driving .
 
 /* ---- Barra en móvil: botones algo más pequeños para que quepan todos ---- */
 .is-compact .toolbar { gap: 2px; padding: 4px; max-width: calc(100vw - 12px); }
-.is-compact .toolbar button { width: 33px; height: 36px; font-size: 16px; }
+.is-compact .toolbar button { width: 31px; height: 36px; font-size: 15px; }
 
 /* ---- Galería online ---- */
 .gallery {
@@ -153,3 +153,15 @@ body.driving .lil-gui, body.driving .toolbar, body.driving #info, body.driving .
 .gallery article [data-act="vote"].on { background: #c2185b; }
 .gallery article [data-act="vote"] i { font-style: normal; }
 .gallery-more { text-align: center; margin-top: 12px; }
+body.placing #app canvas { cursor: crosshair; }
+body.comparing .toolbar button[aria-label^="Comparar"] { background: #ff7a00; }
+.gallery article .remix { color: #ffb366 !important; }
+.gallery article .mod { color: #ff8a8a !important; }
+.gallery article .actions button.small { flex: 0 0 auto; padding: 6px 8px; background: transparent; color: #9aa1ab; }
+.gallery article .actions button.danger { background: #b3261e; }
+.gallery article .actions [data-act="share"] { flex: 0 0 auto; }
+.gallery footer { text-align: right; margin-top: 10px; }
+.gallery button.link { background: none; color: #6f7680; padding: 4px; font-size: 12px; }
+.gallery.admin .gallery-publish, .gallery.admin nav { display: none; }
+.gallery-key { display: flex; gap: 8px; grid-column: 1 / -1; }
+.gallery-key input { flex: 1; padding: 7px 10px; border: 1px solid #3a3f47; border-radius: 8px; background: #121418; color: #fff; font: inherit; }

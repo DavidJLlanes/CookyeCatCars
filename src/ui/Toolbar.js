@@ -33,6 +33,7 @@ export class Toolbar {
         viewIndex = (viewIndex + 1) % viewKeys.length;
         app.viewport.setView(viewKeys[viewIndex]);
       } },
+      { id: 'compare', icon: '◐', label: 'Comparar con la de serie (mantén pulsado o tecla B)', hold: (on) => app.compare(on) },
       { id: 'random', icon: '🎲', label: 'Coche al azar (R)', action: () => randomCar() },
       { id: 'drive', icon: '🏁', label: 'Conducir (C)', action: () => app.drive.enter() },
       { id: 'shot', icon: '📷', label: 'Foto (opciones en Fotos)', action: () => photo(app) },
@@ -47,7 +48,12 @@ export class Toolbar {
       btn.textContent = b.icon;
       btn.title = b.label;
       btn.setAttribute('aria-label', b.label);
-      btn.onclick = b.action;
+      if (b.hold) {
+        // Botón de mantener: activo mientras se pulsa.
+        btn.addEventListener('pointerdown', (e) => { e.preventDefault(); btn.setPointerCapture?.(e.pointerId); b.hold(true); });
+        for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) btn.addEventListener(ev, () => b.hold(false));
+        btn.addEventListener('contextmenu', (e) => e.preventDefault());
+      } else btn.onclick = b.action;
       el.appendChild(btn);
       this.buttons[b.id] = btn;
     }
@@ -61,7 +67,9 @@ export class Toolbar {
       if (k === 'p') togglePoints();
       if (k === 'r') randomCar();
       if (k === 'c') app.drive.enter();
+      if (k === 'b' && !e.repeat) app.compare(true);
     });
+    window.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'b') app.compare(false); });
 
     const sync = () => {
       const h = app.history?.state() ?? { canUndo: false, canRedo: false };

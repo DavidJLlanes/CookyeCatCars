@@ -14,8 +14,14 @@ arrastrando puntos, le pones piezas y lo pintas.
   La nueva sustituye a la anterior y a la de serie. Si choca con otra pieza
   que ocupa el mismo sitio (por ejemplo una baca y unas orejas en el techo),
   se quita la otra y sale un aviso.
-- **Ajustar pieza**: sube, baja, adelanta, atrasa o cambia de tamaño
-  cualquiera de las piezas puestas.
+- **Ajustar pieza**: toca una pieza en el coche (o elígela en el panel) para
+  subirla, bajarla, adelantarla, atrasarla, cambiarla de tamaño o darle su
+  propio color.
+- **Pegatinas**: elige tipo (texto, número, huella, cara de gato, estrella,
+  rayo, corazón, llama, bandera a cuadros), color, tamaño y giro, pulsa
+  *Colocar* y toca la carrocería. Pueden ir en los dos lados y siguen la
+  forma al deformar.
+- **◐ Comparar** (mantén pulsado o tecla **B**): enseña la base de serie.
 - **🎲 Coche al azar** (tecla **R**): base, colores, ruedas y piezas que encajan.
 - **Pintura**: color, acabado, techo bicolor, plásticos, lunas, aletas y
   paragolpes en su propio color, color de vinilos y número del dorsal.
@@ -26,8 +32,13 @@ arrastrando puntos, le pones piezas y lo pintas.
   del coche y tres tamaños.
 - **🏁 Conducir** (tecla **C**): da vueltas a un circuito con tu coche.
   W A S D o flechas, espacio frena, Esc sale. En móvil, botones táctiles.
-- **🌍 Galería online**: publica tu coche, vota los de los demás y mira el
+- **🌍 Galería online**: publica tu coche, vota, comparte el enlace de cada
+  coche (con foto en la vista previa de WhatsApp y redes), ábrelo y
+  remézclalo (sale como «Remezcla de…»), denuncia lo inadecuado y mira el
   coche de la semana. Necesita el servidor de la galería (ver abajo).
+- **Sonido**: motor al conducir y efectos al poner piezas (se quita en Escena).
+- **Instalable**: en el móvil, «Añadir a pantalla de inicio»; funciona sin
+  conexión salvo la galería (`public/sw.js`, `public/manifest.webmanifest`).
 - **Guardar y compartir**: autoguardado, Mis diseños, enlace para compartir
   (el diseño va dentro del enlace), JSON, y modelo 3D en GLB y STL.
 - **Atajos**: Ctrl+Z / Ctrl+Y deshacer y rehacer, 1 a 6 vistas, P puntos,
@@ -73,6 +84,8 @@ server/
 - **Llanta o neumático**: `LLANTAS` o `NEUMATICOS` en `src/car/wheels.js`.
 - **Material, acabado o lunas**: `src/car/materials.js`. **Colores de la paleta**: `src/car/paints.js`.
 - **Entorno de luz**: `src/core/environments.js`.
+- **Tipo de pegatina**: una entrada en `PEGATINAS` de `src/car/stickers.js` (su dibujo en canvas).
+- **Efecto de sonido**: un método en `src/core/sound.js`.
 - **Probabilidades del coche al azar**: `PROB` en `src/car/random.js`.
 - **Conducción y circuito**: `DRIVE` en `src/drive/Drive.js` y `TRACK` en `src/drive/Track.js`.
 - **Opción de foto**: `PHOTO` en `src/io/export.js` y su control en `buildPhotos` de `src/ui/Panel.js`.
@@ -109,7 +122,11 @@ La app usa rutas relativas: funciona desde cualquier subcarpeta.
 La app llama a `api/` junto a ella (por ejemplo `/cars/api/`). El servidor
 escucha solo en `127.0.0.1:8787`; el servidor web le pasa esas peticiones.
 Datos en `GALERIA_DATOS` (por defecto `./datos-galeria`). `GALERIA_CLAVE`
-permite borrar coches: `curl -X DELETE -H "X-Clave: …" …/api/galeria/<id>`.
+es la clave de moderación: en la galería, el enlace *Moderar* pide la clave y
+enseña todos los coches con sus denuncias, para mostrarlos otra vez o
+borrarlos. Con 3 denuncias un coche se oculta solo hasta que lo revises.
+`GALERIA_URL` es la dirección pública de la app (p. ej. `https://tu-dominio/cars`)
+y sirve para la foto de la vista previa de los enlaces compartidos.
 
 Servicio systemd (`/etc/systemd/system/cookyecat-galeria.service`):
 
@@ -123,6 +140,7 @@ User=www-data
 WorkingDirectory=/var/lib/cookyecat-galeria
 Environment=GALERIA_DATOS=/var/lib/cookyecat-galeria
 Environment=GALERIA_CLAVE=cambia-esta-clave
+Environment=GALERIA_URL=https://tu-dominio/cars
 ExecStart=/usr/bin/node /opt/cookyecat-galeria/galeria.mjs
 Restart=always
 
@@ -139,3 +157,12 @@ location /cars/api/ {
     client_max_body_size 1m;
 }
 ```
+
+Copia de seguridad diaria (a las 4:00, guarda 14 días), con `sudo crontab -e`:
+
+```cron
+0 4 * * * tar czf /var/backups/cookyecat-galeria-$(date +\%F).tgz -C /var/lib cookyecat-galeria && find /var/backups -name 'cookyecat-galeria-*.tgz' -mtime +14 -delete
+```
+
+Para recuperar una copia: para el servicio, descomprime con
+`sudo tar xzf /var/backups/cookyecat-galeria-AAAA-MM-DD.tgz -C /var/lib` y vuelve a arrancarlo.

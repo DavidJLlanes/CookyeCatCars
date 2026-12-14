@@ -4,6 +4,7 @@ import { SLOTS, GROUPS } from '../parts/index.js';
 import { LLANTAS, NEUMATICOS } from '../car/wheels.js';
 import { ACABADOS, LUNAS } from '../car/materials.js';
 import { PALETTE } from '../car/paints.js';
+import { PEGATINAS } from '../car/stickers.js';
 import { ENVIRONMENTS } from '../core/environments.js';
 import { VIEWS } from '../core/Viewport.js';
 import { device } from '../core/device.js';
@@ -13,6 +14,7 @@ import { library } from '../io/library.js';
 import { shareLink, copyToClipboard } from '../io/share.js';
 import { download, pickTextFile, slug } from '../io/files.js';
 import { toast } from './Toast.js';
+import { sound } from '../core/sound.js';
 
 /** { nombre visible: clave } a partir de un catálogo { clave: { nombre } }. */
 const options = (catalog) => Object.fromEntries(Object.entries(catalog).map(([k, v]) => [v.nombre, k]));
@@ -35,6 +37,7 @@ export class Panel {
     this.buildPaint();
     this.buildParts();
     this.buildAdjust();
+    this.buildStickers();
     this.buildWheels();
     this.buildShape();
     this.buildScene();
@@ -44,6 +47,26 @@ export class Panel {
     // Cualquier coche nuevo (base, cargar, deshacer) actualiza el panel.
     app.events.on('car:built', () => this.refresh(true));
     app.events.on('parts:changed', () => this.fillAdjust());
+    // Tocar una pieza o una pegatina en el coche la abre aquí.
+    app.events.on('part:picked', (slot) => {
+      this.adjustSlot = slot;
+      this.fillAdjust();
+      this.focus(this.adjustFolder);
+      toast(`Ajustando: ${SLOTS[slot].nombre.toLowerCase()}`);
+    });
+    app.events.on('sticker:picked', (i) => {
+      this.stickerIndex = i;
+      this.fillStickers();
+      this.focus(this.stickerFolder);
+    });
+    app.events.on('stickers:changed', () => this.fillStickers());
+  }
+
+  /** Abre una sección (y el panel en móvil) y la deja a la vista. */
+  focus(folder) {
+    this.gui.domElement.classList.remove('hidden-sheet');
+    folder.open();
+    folder.domElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
   toggleSheet() {
@@ -55,6 +78,7 @@ export class Panel {
     if (rebuild) {
       this.fillParts();
       this.fillAdjust();
+      this.fillStickers();
     }
     this.gui.controllersRecursive().forEach((c) => c.updateDisplay());
   }
@@ -160,7 +184,7 @@ export class Panel {
     if (!slots.includes(this.adjustSlot)) this.adjustSlot = slots[0];
     const sel = { ranura: this.adjustSlot };
     const vals = { y: 0, z: 0, s: 1 };
-    const load = () => Object.assign(vals, { y: 0, z: 0, s: 1 }, app.design.posPiezas?.[this.adjustSlot]);
+    let load = () => Object.assign(vals, { y: 0, z: 0, s: 1 }, app.design.posPiezas?.[this.adjustSlot]);
     load();
     const apply = () => app.setPartOffset(this.adjustSlot, { ...vals });
     const ctrls = [];
@@ -174,12 +198,68 @@ export class Panel {
       f.add(vals, 'z', -0.4, 0.4, 0.005).name('Adelante / atrás').onChange(apply).onFinishChange(() => app.changed()),
       f.add(vals, 's', 0.5, 1.6, 0.01).name('Tamaño').onChange(apply).onFinishChange(() => app.changed()),
     );
+    const col = { propio: !!app.design.colorPiezas?.[this.adjustSlot], color: app.design.colorPiezas?.[this.adjustSlot] ?? '#ffb020' };
+    const loadColor = () => {
+      col.propio = !!app.design.colorPiezas?.[this.adjustSlot];
+      col.color = app.design.colorPiezas?.[this.adjustSlot] ?? col.color;
+    };
+    const paint = () => { app.setPartColor(this.adjustSlot, col.propio ? col.color : null); app.changed(); };
+    ctrls.push(
+      f.add(col, 'propio').name('Color propio').onChange(paint),
+      f.addColor(col, 'color').name('Color de la pieza').onChange(() => { if (col.propio) app.setPartColor(this.adjustSlot, col.color); }).onFinishChange(() => { if (col.propio) app.changed(); }),
+    );
+    const prevLoad = load;
+    load = () => { prevLoad(); loadColor(); };
     f.add({ r: () => {
       app.setPartOffset(this.adjustSlot, null);
       load();
       ctrls.forEach((c) => c.updateDisplay());
       app.changed();
     } }, 'r').name('Dejarla en su sitio');
+  }
+
+  buildStickers() {
+    this.stickerFolder = this.gui.addFolder('Pegatinas');
+    this.stickerFolder.close();
+    this.stickerIndex = -1;
+    this.fillStickers();
+  }
+
+  /**
+   * Pegatinas libres. Los controles editan la elegida o, si no hay ninguna
+   * elegida, la plantilla de la próxima que se coloque.
+   */
+  fillStickers() {
+    const { app } = this;
+    const f = this.stickerFolder;
+    if (!f) return;
+    [...f.controllers].forEach((c) => c.destroy());
+    const list = app.design.pegatinas ?? [];
+    if (this.stickerIndex >= list.length) this.stickerIndex = -1;
+    const i = this.stickerIndex;
+    const tiposNombre = Object.fromEntries(Object.entries(PEGATINAS).map(([k, v]) => [v.nombre, k]));
+    const opts = { 'Nueva pegatina': -1 };
+    list.forEach((p, k) => { opts[`${k + 1}. ${PEGATINAS[p.tipo]?.nombre ?? p.tipo}${p.tipo === 'texto' || p.tipo === 'numero' ? ` «${p.texto}»` : ''}`] = k; });
+    f.add(this, 'stickerIndex', opts).name('Elegida').onChange(() => this.fillStickers());
+    const src = i < 0 ? app.stickerTemplate : list[i];
+    const v = { ...src, grados: Math.round(((src.giro ?? 0) * 180) / Math.PI) };
+    const set = (k, val, final = true) => {
+      if (i < 0) { app.stickerTemplate[k] = val; return; }
+      app.design.pegatinas[i] = { ...app.design.pegatinas[i], [k]: val };
+      app.car.updateStickers();
+      if (final) app.setStickers([...app.design.pegatinas]);
+    };
+    f.add(v, 'tipo', tiposNombre).name('Tipo').onChange((t) => set('tipo', t));
+    f.add(v, 'texto').name('Texto o número').onFinishChange((t) => set('texto', t));
+    f.addColor(v, 'color').name('Color').onChange((c) => set('color', c, false)).onFinishChange((c) => set('color', c));
+    f.add(v, 'tam', 0.1, 1.2, 0.01).name('Tamaño').onChange((t) => set('tam', t, false)).onFinishChange((t) => set('tam', t));
+    f.add(v, 'grados', -180, 180, 1).name('Giro').onChange((g) => set('giro', (g * Math.PI) / 180, false)).onFinishChange((g) => set('giro', (g * Math.PI) / 180));
+    f.add(v, 'espejo').name('En los dos lados').onChange((e) => set('espejo', e));
+    f.add({ put: () => app.picker.setMode('pegatina') }, 'put').name('➕ Colocar: toca el coche');
+    if (i >= 0) {
+      f.add({ del: () => { app.removeSticker(i); this.stickerIndex = -1; this.fillStickers(); } }, 'del').name('🗑 Quitar la elegida');
+    }
+    if (list.length) f.add({ all: () => { app.setStickers([]); this.stickerIndex = -1; } }, 'all').name('Quitar todas');
   }
 
   buildWheels() {
@@ -211,6 +291,8 @@ export class Panel {
     f.add(this.proxy, 'plataforma').name('Plataforma de escaparate').onChange(() => app.applyLook());
     f.add(this.proxy, 'girar').name('Girar alrededor').onChange(() => app.applyLook());
     f.add(this.proxy, 'lucesColor').name('Focos de colores').onChange(() => app.applyLook());
+    const snd = { on: !sound.muted };
+    f.add(snd, 'on').name('Sonido').onChange((on) => { sound.setMuted(!on); if (on) sound.click(); });
     Object.entries(VIEWS).forEach(([k, v], i) => {
       f.add({ go: () => app.viewport.setView(k) }, 'go').name(`Vista ${v.nombre.toLowerCase()} (${i + 1})`);
     });

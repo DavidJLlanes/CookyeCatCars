@@ -7,12 +7,21 @@
 //   GET    /api/galeria/:id/foto                         miniatura (JPEG)
 //   POST   /api/galeria                                  publicar { nombre, autor, diseno, foto }
 //   POST   /api/galeria/:id/voto                         votar (uno por persona y coche)
+//   POST   /api/galeria/:id/denuncia                     denunciar (con 3 se oculta)
 //   GET    /api/semana                                   coche de la semana
-//   DELETE /api/galeria/:id   (cabecera X-Clave)         borrar (moderación)
+//   GET    /api/coche/:id                                página para compartir
+//                                                        (vista previa en redes) que
+//                                                        abre el coche en la app
+// Moderación (cabecera X-Clave):
+//   GET    /api/admin                                    todos, con denuncias
+//   POST   /api/galeria/:id/restaurar                    vuelve a mostrarlo
+//   DELETE /api/galeria/:id                              borrar
 //
 // Variables de entorno:
 //   GALERIA_PUERTO (8787), GALERIA_DATOS (./datos-galeria),
-//   GALERIA_CLAVE (clave para borrar; sin ella no se puede borrar).
+//   GALERIA_CLAVE (clave de moderación; sin ella no se puede moderar),
+//   GALERIA_URL (dirección pública de la app, p. ej. https://tu-dominio/cars,
+//                para la vista previa de los enlaces).
 //
 // Pensado para ir detrás de un proxy (nginx) que pase X-Real-IP.
 
@@ -24,6 +33,7 @@ import crypto from 'node:crypto';
 const PUERTO = Number(process.env.GALERIA_PUERTO ?? 8787);
 const DATOS = path.resolve(process.env.GALERIA_DATOS ?? './datos-galeria');
 const CLAVE = process.env.GALERIA_CLAVE ?? '';
+const URL_APP = (process.env.GALERIA_URL ?? '').replace(/\/+$/, '');
 
 const LIMITES = {
   cuerpo: 600 * 1024, // bytes de una petición
@@ -32,6 +42,7 @@ const LIMITES = {
   porPagina: 24,
   publicarPorHora: 6, // por persona
   votosPorHora: 120,
+  denunciasParaOcultar: 3,
   semana: 7 * 24 * 3600 * 1000,
 };
 
@@ -61,6 +72,9 @@ function guardar(nombre, datos) {
 
 let indice = leer('indice.json', []); // [{ id, nombre, autor, base, fecha, votos }]
 let votos = leer('votos.json', {}); // { id: { persona: fecha } }
+let denuncias = leer('denuncias.json', {}); // { id: { persona: fecha } }
+const visibles = () => indice.filter((c) => !c.oculto);
+const publico = ({ denuncias: _d, oculto: _o, ...c }) => c;
 
 // ---- Utilidades HTTP ----
 
@@ -122,6 +136,41 @@ function votosSemana(id, desde) {
   return Object.values(votos[id] ?? {}).filter((t) => t >= desde).length;
 }
 
+function esAdmin(req) {
+  const clave = String(req.headers['x-clave'] ?? '');
+  return !!CLAVE && clave.length === CLAVE.length && crypto.timingSafeEqual(Buffer.from(clave), Buffer.from(CLAVE));
+}
+
+const html = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/**
+ * Página de un enlace compartido: lleva título y foto para la vista previa
+ * de WhatsApp, Telegram, redes… y lleva a la app con el coche abierto.
+ * Se sirve en <app>/api/coche/:id, así que la app está dos carpetas arriba.
+ */
+function paginaCompartir(req, c, id) {
+  const destino = `../../#g=${encodeURIComponent(id)}`;
+  const base = URL_APP || `${req.headers['x-forwarded-proto'] ?? 'https'}://${req.headers.host ?? ''}${req.headers['x-forwarded-prefix'] ?? ''}`;
+  const titulo = c ? `${c.nombre} · CookyeCat Cars` : 'CookyeCat Cars';
+  const texto = c ? `Coche de ${c.autor} en la galería de CookyeCat Cars. ¡Ábrelo, condúcelo y remézclalo!` : 'Ese coche ya no está en la galería.';
+  const foto = c ? `${base}/api/galeria/${encodeURIComponent(id)}/foto` : '';
+  return `<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${html(titulo)}</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="${html(titulo)}">
+<meta property="og:description" content="${html(texto)}">
+${c ? `<meta property="og:image" content="${html(foto)}">
+<meta property="og:image:width" content="480"><meta property="og:image:height" content="320">
+<meta name="twitter:card" content="summary_large_image">` : ''}
+<meta http-equiv="refresh" content="0; url=${html(destino)}">
+</head><body style="font-family:system-ui;background:#1c1f24;color:#f2f3f5;text-align:center;padding:40px">
+<p>${html(texto)}</p><p><a style="color:#ffb366" href="${html(destino)}">Abrir CookyeCat Cars</a></p>
+<script>location.replace(${JSON.stringify(destino)});</script>
+</body></html>`;
+}
+
 // ---- Rutas ----
 
 async function atender(req, res) {
@@ -132,11 +181,21 @@ async function atender(req, res) {
   if (req.method === 'GET' && partes[1] === 'semana' && partes.length === 2) {
     const desde = Date.now() - LIMITES.semana;
     let mejor = null, max = 0;
-    for (const c of indice) {
+    for (const c of visibles()) {
       const n = votosSemana(c.id, desde);
       if (n > max || (n === max && n > 0 && c.fecha > mejor.fecha)) { mejor = c; max = n; }
     }
-    return responder(res, 200, mejor ? { ...mejor, votosSemana: max } : null);
+    return responder(res, 200, mejor ? { ...publico(mejor), votosSemana: max } : null);
+  }
+
+  if (req.method === 'GET' && partes[1] === 'coche' && valido(partes[2] ?? '')) {
+    const c = indice.find((x) => x.id === partes[2] && !x.oculto);
+    return responder(res, c ? 200 : 404, Buffer.from(paginaCompartir(req, c, partes[2])), 'text/html; charset=utf-8');
+  }
+
+  if (partes[1] === 'admin') {
+    if (!esAdmin(req)) return error(res, 403, 'Clave incorrecta');
+    return responder(res, 200, { coches: [...indice].sort((a, b) => (b.denuncias ?? 0) - (a.denuncias ?? 0) || b.fecha - a.fecha) });
   }
 
   if (partes[1] !== 'galeria') return error(res, 404, 'No existe');
@@ -145,9 +204,9 @@ async function atender(req, res) {
   if (req.method === 'GET' && !id) {
     const orden = url.searchParams.get('orden') === 'votos' ? 'votos' : 'recientes';
     const pagina = Math.max(0, Number(url.searchParams.get('pagina')) || 0);
-    const lista = [...indice].sort(orden === 'votos' ? (a, b) => b.votos - a.votos || b.fecha - a.fecha : (a, b) => b.fecha - a.fecha);
+    const lista = visibles().sort(orden === 'votos' ? (a, b) => b.votos - a.votos || b.fecha - a.fecha : (a, b) => b.fecha - a.fecha);
     const n = LIMITES.porPagina;
-    return responder(res, 200, { coches: lista.slice(pagina * n, pagina * n + n), total: lista.length, pagina });
+    return responder(res, 200, { coches: lista.slice(pagina * n, pagina * n + n).map(publico), total: lista.length, pagina });
   }
 
   if (req.method === 'POST' && !id) {
@@ -167,19 +226,46 @@ async function atender(req, res) {
       fecha: Date.now(),
       votos: 0,
     };
+    // Remezcla: de qué coche de la galería sale (si sigue existiendo).
+    const madre = indice.find((c) => c.id === String(b.origen ?? ''));
+    if (madre) coche.origen = { id: madre.id, nombre: madre.nombre, autor: madre.autor };
     guardar(`coches/${coche.id}.json`, { ...coche, diseno, foto, persona: quien });
     indice.push(coche);
     guardar('indice.json', indice);
-    return responder(res, 201, coche);
+    return responder(res, 201, publico(coche));
   }
 
   if (!valido(id ?? '')) return error(res, 404, 'No existe');
   const meta = indice.find((c) => c.id === id);
   if (!meta) return error(res, 404, 'Ese coche ya no está en la galería');
 
+  if (meta.oculto && !esAdmin(req)) return error(res, 404, 'Ese coche está en revisión');
+
   if (req.method === 'GET' && partes.length === 3) {
     const c = leer(`coches/${id}.json`, null);
-    return c ? responder(res, 200, { ...meta, diseno: c.diseno }) : error(res, 404, 'No existe');
+    return c ? responder(res, 200, { ...publico(meta), diseno: c.diseno }) : error(res, 404, 'No existe');
+  }
+
+  if (req.method === 'POST' && partes[3] === 'denuncia') {
+    const quien = persona(req);
+    if (!permitido('denunciar', quien, 20)) return error(res, 429, 'Demasiadas denuncias seguidas');
+    denuncias[id] ??= {};
+    denuncias[id][quien] = Date.now();
+    meta.denuncias = Object.keys(denuncias[id]).length;
+    if (meta.denuncias >= LIMITES.denunciasParaOcultar) meta.oculto = true;
+    guardar('denuncias.json', denuncias);
+    guardar('indice.json', indice);
+    return responder(res, 200, { ok: true });
+  }
+
+  if (req.method === 'POST' && partes[3] === 'restaurar') {
+    if (!esAdmin(req)) return error(res, 403, 'Clave incorrecta');
+    meta.oculto = false;
+    meta.denuncias = 0;
+    delete denuncias[id];
+    guardar('denuncias.json', denuncias);
+    guardar('indice.json', indice);
+    return responder(res, 200, { restaurado: id });
   }
 
   if (req.method === 'GET' && partes[3] === 'foto') {
@@ -203,11 +289,11 @@ async function atender(req, res) {
   }
 
   if (req.method === 'DELETE' && partes.length === 3) {
-    const clave = String(req.headers['x-clave'] ?? '');
-    const ok = CLAVE && clave.length === CLAVE.length && crypto.timingSafeEqual(Buffer.from(clave), Buffer.from(CLAVE));
-    if (!ok) return error(res, 403, 'Clave incorrecta');
+    if (!esAdmin(req)) return error(res, 403, 'Clave incorrecta');
     indice = indice.filter((c) => c.id !== id);
     delete votos[id];
+    delete denuncias[id];
+    guardar('denuncias.json', denuncias);
     fs.rmSync(path.join(COCHES, `${id}.json`), { force: true });
     guardar('indice.json', indice);
     guardar('votos.json', votos);

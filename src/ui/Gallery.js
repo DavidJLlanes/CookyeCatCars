@@ -2,6 +2,8 @@ import { serialize } from '../io/design.js';
 import { renderImage } from '../io/export.js';
 import { BASES } from '../bases/index.js';
 import { toast } from './Toast.js';
+import { sound } from '../core/sound.js';
+import { copyToClipboard } from '../io/share.js';
 
 // Galería online: coches publicados por otros, votos y coche de la semana.
 // Habla con server/galeria.mjs en la ruta relativa «api/» (junto a la app).
@@ -9,12 +11,16 @@ import { toast } from './Toast.js';
 
 const API = new URL('api/', document.baseURI).href;
 const AUTOR = 'cookyecatcars:autor';
+const CLAVE = 'cookyecatcars:clave'; // moderación (solo en esta sesión)
+
+/** Enlace para compartir un coche: página con vista previa que abre la app. */
+export const carLink = (id) => `${API}coche/${encodeURIComponent(id)}`;
 
 async function api(ruta, opciones = {}) {
-  const res = await fetch(API + ruta, {
-    ...opciones,
-    headers: opciones.body ? { 'Content-Type': 'application/json' } : undefined,
-  });
+  const headers = {};
+  if (opciones.body) headers['Content-Type'] = 'application/json';
+  if (opciones.clave) headers['X-Clave'] = opciones.clave;
+  const res = await fetch(API + ruta, { ...opciones, headers });
   const datos = await res.json().catch(() => null);
   if (!res.ok) throw new Error(datos?.error ?? `Error ${res.status}`);
   return datos;
@@ -59,6 +65,7 @@ export class Gallery {
         </nav>
         <div class="gallery-grid"></div>
         <div class="gallery-more"><button type="button" data-act="more">Ver más</button></div>
+        <footer><button type="button" class="link" data-act="admin">Moderar</button></footer>
       </div>`;
     document.body.appendChild(el);
     this.el = el;
@@ -69,16 +76,34 @@ export class Gallery {
     form.autor.value = localStorage.getItem(AUTOR) ?? '';
     form.onsubmit = (e) => { e.preventDefault(); this.publish(form.autor.value, form.querySelector('button')); };
     el.querySelector('[data-act="close"]').onclick = () => this.close();
-    el.querySelector('[data-act="more"]').onclick = () => this.load(this.pagina + 1);
+    el.querySelector('[data-act="more"]').onclick = () => (this.admin ? null : this.load(this.pagina + 1));
+    el.querySelector('[data-act="admin"]').onclick = () => this.openAdmin();
     for (const b of el.querySelectorAll('[data-orden]')) b.onclick = () => { this.orden = b.dataset.orden; this.load(0); };
     el.addEventListener('click', (e) => {
       if (e.target === el) return this.close();
       const card = e.target.closest('[data-id]');
       if (!card) return;
-      if (e.target.closest('[data-act="vote"]')) this.vote(card.dataset.id, e.target.closest('button'));
-      else if (e.target.closest('[data-act="open"]')) this.openCar(card.dataset.id);
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      const id = card.dataset.id;
+      if (act === 'vote') this.vote(id, e.target.closest('button'));
+      else if (act === 'open') this.openCar(id);
+      else if (act === 'share') this.share(id, card.querySelector('b')?.textContent);
+      else if (act === 'report') this.report(id);
+      else if (act === 'del') {
+        // Borrar pide un segundo toque (sin diálogos del navegador).
+        const b = e.target.closest('button');
+        if (b.dataset.confirm) this.moderate(id, 'DELETE', '');
+        else { b.dataset.confirm = '1'; b.textContent = '¿Seguro? Toca otra vez'; }
+      }
+      else if (act === 'restore') this.moderate(id, 'POST', '/restaurar');
     });
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.isOpen) this.close(); });
+    // Enlace compartido de un coche de la galería (#g=id): se abre directamente.
+    const m = location.hash.match(/^#g=([A-Za-z0-9_-]{6,16})$/);
+    if (m) {
+      history.replaceState(null, '', location.pathname + location.search);
+      this.openCar(m[1]);
+    }
   }
 
   get isOpen() {
@@ -86,6 +111,8 @@ export class Gallery {
   }
 
   open() {
+    this.admin = false;
+    this.el.classList.remove('admin');
     this.el.classList.add('visible');
     this.load(0);
     this.loadWeek();
@@ -103,10 +130,16 @@ export class Gallery {
         <div class="info">
           <b>${esc(c.nombre)}</b>
           <span>${esc(c.autor)} · ${esc(BASES[c.base]?.nombre ?? c.base)}</span>
+          ${c.origen ? `<span class="remix">🔁 Remezcla de «${esc(c.origen.nombre)}» (${esc(c.origen.autor)})</span>` : ''}
+          ${this.admin ? `<span class="mod">${c.oculto ? '🚫 Oculto · ' : ''}⚑ ${c.denuncias ?? 0} denuncias</span>` : ''}
         </div>
         <div class="actions">
-          <button type="button" data-act="vote" class="${voted ? 'on' : ''}" aria-label="Votar">❤ <i>${c.votos}</i></button>
-          <button type="button" data-act="open">Abrir</button>
+          ${this.admin
+            ? `<button type="button" data-act="restore">Mostrar</button><button type="button" data-act="del" class="danger">Borrar</button>`
+            : `<button type="button" data-act="vote" class="${voted ? 'on' : ''}" aria-label="Votar">❤ <i>${c.votos}</i></button>
+          <button type="button" data-act="share" aria-label="Compartir enlace">🔗</button>
+          <button type="button" data-act="open">Abrir y remezclar</button>
+          <button type="button" data-act="report" class="small" aria-label="Denunciar" title="Denunciar">⚑</button>`}
         </div>
       </article>`;
   }
@@ -141,7 +174,8 @@ export class Gallery {
     try {
       localStorage.setItem(AUTOR, autor);
       const foto = await thumbnail(app);
-      const c = await api('galeria', { method: 'POST', body: JSON.stringify({ nombre: app.design.nombre, autor, diseno: serialize(app), foto }) });
+      const c = await api('galeria', { method: 'POST', body: JSON.stringify({ nombre: app.design.nombre, autor, diseno: serialize(app), foto, origen: app.design.origen?.id }) });
+      sound.vote();
       toast(`«${c.nombre}» ya está en la galería`);
       this.orden = 'recientes';
       this.load(0);
@@ -157,6 +191,7 @@ export class Gallery {
     try {
       const r = await api(`galeria/${encodeURIComponent(id)}/voto`, { method: 'POST' });
       this.votados.add(id);
+      sound.vote();
       localStorage.setItem('cookyecatcars:votados', JSON.stringify([...this.votados]));
       for (const b of this.el.querySelectorAll(`[data-id="${CSS.escape(id)}"] [data-act="vote"]`)) {
         b.classList.add('on');
@@ -172,10 +207,66 @@ export class Gallery {
     try {
       const c = await api(`galeria/${encodeURIComponent(id)}`);
       if (this.app.load(c.diseno)) {
+        // Si se vuelve a publicar, sale como remezcla de este.
+        this.app.design.origen = { id: c.id, nombre: c.nombre, autor: c.autor };
         this.app.changed();
         this.close();
-        toast(`Abierto «${c.nombre}» de ${c.autor}`);
+        toast(`Abierto «${c.nombre}» de ${c.autor}: cámbialo y publícalo como remezcla`, 4000);
       } else toast('Ese diseño no se puede abrir');
+    } catch (e) {
+      toast(e.message);
+    }
+  }
+
+  /** Copia el enlace del coche (o abre el menú de compartir del móvil). */
+  async share(id, nombre) {
+    const url = carLink(id);
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      try { await navigator.share({ title: `${nombre} · CookyeCat Cars`, url }); return; } catch { /* cancelado */ }
+    }
+    toast((await copyToClipboard(url)) ? 'Enlace copiado: al pegarlo sale la foto del coche' : url, 4000);
+  }
+
+  async report(id) {
+    try {
+      await api(`galeria/${encodeURIComponent(id)}/denuncia`, { method: 'POST' });
+      toast('Gracias: lo revisaremos. Con varias denuncias se oculta solo.');
+    } catch (e) {
+      toast(e.message);
+    }
+  }
+
+  // ---- Moderación: lista completa con denuncias, ocultar y borrar ----
+
+  async openAdmin() {
+    let clave = sessionStorage.getItem(CLAVE);
+    if (!clave) {
+      this.grid.innerHTML = `<form class="gallery-key"><input type="password" name="k" placeholder="Clave de moderación" autocomplete="current-password"><button class="primary">Entrar</button></form>`;
+      this.more.hidden = true;
+      const f = this.grid.querySelector('form');
+      f.k.focus();
+      f.onsubmit = (e) => { e.preventDefault(); sessionStorage.setItem(CLAVE, f.k.value); this.openAdmin(); };
+      return;
+    }
+    try {
+      const r = await api('admin', { clave });
+      this.admin = true;
+      this.el.classList.add('admin');
+      this.week.innerHTML = '<h3>🛡 Moderación <small>ordenados por denuncias</small></h3>';
+      this.grid.innerHTML = r.coches.map((c) => this.card(c)).join('') || '<p class="msg">No hay coches.</p>';
+      this.more.hidden = true;
+    } catch (e) {
+      sessionStorage.removeItem(CLAVE);
+      toast(e.message);
+      this.grid.innerHTML = '';
+    }
+  }
+
+  async moderate(id, method, sufijo) {
+    try {
+      await api(`galeria/${encodeURIComponent(id)}${sufijo}`, { method, clave: sessionStorage.getItem(CLAVE) });
+      toast(method === 'DELETE' ? 'Coche borrado' : 'Coche visible otra vez');
+      this.openAdmin();
     } catch (e) {
       toast(e.message);
     }

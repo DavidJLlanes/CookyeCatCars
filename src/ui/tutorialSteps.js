@@ -15,6 +15,8 @@ export const TUTORIAL = {
     ['P', 'Mostrar u ocultar puntos'],
     ['R', 'Coche al azar'],
     ['C', 'Conducir (WASD o flechas, Esc para salir)'],
+    ['B (mantener)', 'Comparar con la base de serie'],
+    ['Tocar una pieza', 'Ajustarla (altura, posición, tamaño y color)'],
     ['Esc', 'Soltar el punto elegido'],
   ],
 };

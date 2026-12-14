@@ -58,6 +58,8 @@ export class Handles {
       ray.setFromCamera(viewport.pointerNDC(e), viewport.camera);
       const hit = this.group.visible && ray.intersectObjects(this.group.children.filter((h) => h.visible))[0];
       this.select(hit ? hit.object : null);
+      // Clic fuera de los puntos: lo atiende Picker (piezas y pegatinas).
+      if (!hit) app.events.emit('pick', { ndc: viewport.pointerNDC(e) });
     });
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.select(null); });
   }
