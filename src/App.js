@@ -21,9 +21,9 @@ import { Toolbar } from './ui/Toolbar.js';
 import { InfoBox } from './ui/InfoBox.js';
 import { Tutorial } from './ui/Tutorial.js';
 import { TUTORIAL } from './ui/tutorialSteps.js';
-import { Gallery } from './ui/Gallery.js';
 import { HistoryStrip } from './ui/HistoryStrip.js';
-import { Drive } from './drive/Drive.js';
+import { lazy } from './core/lazy.js';
+import { countVisit } from './io/visit.js';
 import { DEFAULT_ESCENARIO } from './scenes/index.js';
 
 // Editor de coches modular low-poly: crea los módulos y los conecta.
@@ -47,6 +47,9 @@ export const DEFAULT_DESIGN = {
   colorTecho: '#f4f4f0',
   colorDetalles: '#2b2e35',
   colorVinilo: '#f4f4f0',
+  dibujo: 'ninguno', // car/patterns.js
+  colorDibujo: '#15171c',
+  escalaDibujo: 1,
   colorLlantas: '#e9ebef',
   aletasPropias: false, // aletas en su propio color (si no, como las de serie)
   colorAletas: '#2b2e35',
@@ -57,9 +60,12 @@ export const DEFAULT_DESIGN = {
   llantas: BASES[DEFAULT_BASE].llantas ?? 'disco',
   neumaticos: BASES[DEFAULT_BASE].neumaticos ?? 'calle',
   suspension: 0,
+  giroRuedas: 0, // grados (postura para fotos)
+  inclinacion: 0, // grados, positivo = morro arriba
   suavizado: false,
   entorno: 'estudioClaro',
   escenario: DEFAULT_ESCENARIO,
+  hora: 'auto', // scenes/index.js → HORAS
   piezas: {}, // { ranura: variante | null } cambios sobre las de serie
   posPiezas: {}, // { ranura: { y, z, s } } ajuste fino de cada pieza
   colorPiezas: {}, // { ranura: '#color' } piezas con su propio color
@@ -92,8 +98,15 @@ export class App {
     this.panel = new Panel(this);
     this.info = new InfoBox(this, infoEl);
     this.tutorial = new Tutorial(TUTORIAL);
-    this.drive = new Drive(this);
-    this.gallery = new Gallery(this);
+    // Conducir y la galería se descargan la primera vez que se usan (core/lazy.js).
+    this.drive = null;
+    this.gallery = null;
+    this.loadDrive = lazy(() => import('./drive/Drive.js').then(({ Drive }) => (this.drive = new Drive(this))));
+    this.garage = null;
+    this.loadGarage = lazy(() => import('./garage/Garage.js').then(({ Garage }) => (this.garage = new Garage(this))));
+    this.loadGallery = lazy(() => import('./ui/Gallery.js').then(({ Gallery }) => (this.gallery = new Gallery(this))));
+    if (/^#g=/.test(location.hash)) this.loadGallery(); // enlace a un coche de la galería
+    countVisit();
     this.historyStrip = new HistoryStrip(this);
     this.toolbar = new Toolbar(this, {
       onHelp: () => this.tutorial.openHelp(),
@@ -137,6 +150,7 @@ export class App {
     this.car = new ModularCar(BASES[id], this.materials, {
       llantas: d.llantas, neumaticos: d.neumaticos, suspension: d.suspension, piezas: d.piezas,
       posPiezas: d.posPiezas, colorPiezas: d.colorPiezas, numero: d.numero, pegatinas: d.pegatinas,
+      giroRuedas: d.giroRuedas, inclinacion: d.inclinacion,
     });
     if (forma) this.car.setShape(forma);
     this.viewport.scene.add(this.car.group);
@@ -161,11 +175,28 @@ export class App {
     this.changed();
   }
 
+  /** Entra en el modo conducir (lo descarga la primera vez). */
+  startDrive() {
+    return this.loadDrive().then((d) => d.enter()).catch(() => toast('No se pudo cargar el modo conducir'));
+  }
+
+  /** Garaje 3D con los coches de «Mis diseños» (se descarga la primera vez). */
+  openGarage() {
+    return this.loadGarage().then((g) => g.enter()).catch(() => toast('No se pudo abrir el garaje'));
+  }
+
+  /** Abre la galería online (la descarga la primera vez). */
+  openGallery() {
+    return this.loadGallery().then((g) => g.open()).catch(() => toast('No se pudo cargar la galería'));
+  }
+
   applyLook() {
     const d = this.design;
     applyDesign(this.materials, d, BASES[d.base]);
     this.viewport.setEnvironment(d.entorno);
+    this.viewport.hora = d.hora;
     this.viewport.setScenery(d.escenario);
+    if (!this.drive?.active) this.car.setStance(d.giroRuedas, d.inclinacion);
     this.viewport.grid.visible = d.verRejilla;
     this.viewport.setShowroom({ plataforma: d.plataforma, girar: d.girar, luces: d.lucesColor });
     this.car.group.position.y = this.viewport.floorY;
@@ -281,8 +312,8 @@ export class App {
     if (!t) return;
     const keepUI = Object.fromEntries(UI_ONLY.map((k) => [k, this.design[k]]));
     const forma = this.car.getShape();
-    const { base, nombre, entorno, escenario } = this.design;
-    this.design = { ...structuredClone(DEFAULT_DESIGN), ...keepUI, entorno, escenario, ...t.ajustes, base, nombre };
+    const { base, nombre, entorno, escenario, hora } = this.design;
+    this.design = { ...structuredClone(DEFAULT_DESIGN), ...keepUI, entorno, escenario, hora, ...t.ajustes, base, nombre };
     this.loadBase(base, { forma });
     this.design.piezas = templateParts(this.car, t.piezas ?? {});
     this.car.setParts(this.design.piezas);
@@ -303,8 +334,8 @@ export class App {
   randomize() {
     const keepUI = Object.fromEntries(UI_ONLY.map((k) => [k, this.design[k]]));
     const forma = this.car.getShape();
-    const { entorno, escenario } = this.design; // la escena no se sortea
-    this.design = { ...structuredClone(DEFAULT_DESIGN), ...keepUI, ...randomDesign(this.design.base), entorno, escenario };
+    const { entorno, escenario, hora } = this.design; // la escena no se sortea
+    this.design = { ...structuredClone(DEFAULT_DESIGN), ...keepUI, ...randomDesign(this.design.base), entorno, escenario, hora };
     this.loadBase(this.design.base, { forma });
     this.design.piezas = randomParts(this.car);
     this.design.nombre = randomName();

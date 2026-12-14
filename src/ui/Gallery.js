@@ -83,7 +83,9 @@ export class Gallery {
         <form class="gallery-publish">
           <input name="autor" maxlength="30" placeholder="Tu nombre (opcional)" autocomplete="nickname">
           <button type="submit" class="primary">Publicar mi coche</button>
+          <label class="gallery-join" hidden><input type="checkbox" name="reto"> Participar en el reto</label>
         </form>
+        <div class="gallery-reto" hidden></div>
         <div class="gallery-week"></div>
         <nav>
           <button type="button" data-orden="recientes">Recientes</button>
@@ -102,7 +104,12 @@ export class Gallery {
     this.grid = el.querySelector('.gallery-grid');
     this.week = el.querySelector('.gallery-week');
     this.more = el.querySelector('.gallery-more');
-    this.filtro = { q: '', base: '', perfil: '', autor: '' };
+    this.filtro = { q: '', base: '', perfil: '', autor: '', reto: null };
+    this.retoEl = el.querySelector('.gallery-reto');
+    this.retoEl.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-reto]');
+      if (b) { this.filtro.perfil = ''; this.showChallenge(Number(b.dataset.reto)); }
+    });
     this.filterEl = el.querySelector('.gallery-filter');
     let t = null;
     el.querySelector('.gallery-q').addEventListener('input', (e) => {
@@ -115,12 +122,8 @@ export class Gallery {
       if (!perfil) return toast('Publica un coche primero');
       this.showProfile(perfil, 'ti');
     };
-    this.filterEl.addEventListener('click', (e) => { if (e.target.closest('button')) this.showProfile('', ''); });
-    // Cuenta la visita (una por sesión; sin datos personales). Si no hay galería, nada.
-    if (!sessionStorage.getItem('cookyecatcars:visita')) {
-      sessionStorage.setItem('cookyecatcars:visita', '1');
-      fetch(`${API}visita`, { method: 'POST' }).catch(() => {});
-    }
+    // «Ver todos» quita los filtros de autor y de reto.
+    this.filterEl.addEventListener('click', (e) => { if (e.target.closest('button')) { this.filtro.reto = null; this.showProfile('', ''); } });
     const form = el.querySelector('form');
     form.autor.value = localStorage.getItem(AUTOR) ?? '';
     form.onsubmit = (e) => { e.preventDefault(); this.publish(form.autor.value, form.querySelector('button')); };
@@ -166,6 +169,37 @@ export class Gallery {
     this.el.classList.add('visible');
     this.load(0);
     this.loadWeek();
+    this.loadChallenge();
+  }
+
+  /** Reto de la semana (y el ganador del anterior). Sin servidor no se muestra. */
+  async loadChallenge() {
+    const join = this.el.querySelector('.gallery-join');
+    try {
+      const r = await api('reto');
+      this.reto = r;
+      const dias = Math.max(0, Math.ceil((r.termina - Date.now()) / 86400000));
+      this.retoEl.innerHTML = `
+        <h3>🎯 Reto de la semana: «${esc(r.tema)}»</h3>
+        <p>${esc(r.texto)} Quedan ${dias} ${dias === 1 ? 'día' : 'días'} · ${r.participantes} ${r.participantes === 1 ? 'participante' : 'participantes'}.
+          <button type="button" class="link" data-reto="${r.semana}">Ver participantes</button></p>
+        ${r.ganador ? `<p class="win">🥇 Ganó «${esc(r.ganador.tema)}»: <b>${esc(r.ganador.nombre)}</b> de ${esc(r.ganador.autor)} (${r.ganador.votos} votos)
+          <button type="button" class="link" data-reto="${r.semana - 1}">Ver el reto anterior</button></p>` : ''}`;
+      this.retoEl.hidden = false;
+      join.hidden = false;
+    } catch {
+      this.retoEl.hidden = true;
+      join.hidden = true;
+    }
+  }
+
+  /** Enseña los coches de un reto, por votos (null quita el filtro). */
+  showChallenge(semana) {
+    this.filtro.reto = semana;
+    if (semana !== null) this.orden = 'votos';
+    this.filterEl.hidden = semana === null;
+    this.filterEl.innerHTML = semana === null ? '' : `Coches del reto${semana === this.reto?.semana ? ' de esta semana' : ' anterior'} <button type="button" aria-label="Quitar filtro">✕ Ver todos</button>`;
+    this.load(0);
   }
 
   close() {
@@ -180,8 +214,9 @@ export class Gallery {
         <div class="info">
           <b>${esc(c.nombre)}</b>
           <span>${c.perfil ? `<button type="button" class="link author" data-act="author" data-perfil="${esc(c.perfil)}">${esc(c.autor)}</button>` : esc(c.autor)} · ${esc(BASES[c.base]?.nombre ?? c.base)}</span>
+          ${c.reto !== undefined && c.reto === this.reto?.semana ? `<span class="remix">🎯 En el reto de la semana</span>` : ''}
           ${c.origen ? `<span class="remix">🔁 Remezcla de «${esc(c.origen.nombre)}» (${esc(c.origen.autor)})</span>` : ''}
-          ${this.admin ? `<span class="mod">${c.oculto ? '🚫 Oculto · ' : ''}⚑ ${c.denuncias ?? 0} denuncias</span>` : ''}
+          ${this.admin ? `<span class="mod">${c.revision ? '🖼 Imagen por revisar · ' : c.oculto ? '🚫 Oculto · ' : ''}⚑ ${c.denuncias ?? 0} denuncias</span>` : ''}
         </div>
         <div class="actions">
           ${this.admin
@@ -204,9 +239,10 @@ export class Gallery {
       if (f.q) qs.set('q', f.q);
       if (f.base) qs.set('base', f.base);
       if (f.perfil) qs.set('perfil', f.perfil);
+      if (f.reto !== null) qs.set('reto', f.reto);
       const r = await api(`galeria?${qs}`);
       const html = r.coches.map((c) => this.card(c)).join('');
-      const filtrando = f.q || f.base || f.perfil;
+      const filtrando = f.q || f.base || f.perfil || f.reto !== null;
       if (pagina === 0) this.grid.innerHTML = html || `<p class="msg">${filtrando ? 'No hay coches con ese filtro.' : 'Todavía no hay coches. ¡Publica el primero!'}</p>`;
       else this.grid.insertAdjacentHTML('beforeend', html);
       this.more.hidden = (pagina + 1) * 24 >= r.total;
@@ -230,10 +266,11 @@ export class Gallery {
     try {
       localStorage.setItem(AUTOR, autor);
       const foto = await thumbnail(app);
-      const c = await api('galeria', { method: 'POST', body: JSON.stringify({ nombre: app.design.nombre, autor, autorId: autorId(), diseno: serialize(app), foto, origen: app.design.origen?.id }) });
+      const reto = this.el.querySelector('.gallery-join input')?.checked && !this.el.querySelector('.gallery-join').hidden;
+      const c = await api('galeria', { method: 'POST', body: JSON.stringify({ nombre: app.design.nombre, autor, autorId: autorId(), diseno: serialize(app), foto, origen: app.design.origen?.id, reto }) });
       if (c.perfil) localStorage.setItem('cookyecatcars:perfil', c.perfil);
       sound.vote();
-      toast(`«${c.nombre}» ya está en la galería`);
+      toast(c.revision ? `«${c.nombre}» se verá cuando el moderador revise la imagen` : `«${c.nombre}» ya está en la galería`);
       this.orden = 'recientes';
       this.load(0);
     } catch (e) {

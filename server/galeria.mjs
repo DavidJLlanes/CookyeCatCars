@@ -11,6 +11,9 @@
 //   POST   /api/galeria/:id/voto                         votar (uno por persona y coche)
 //   POST   /api/galeria/:id/denuncia                     denunciar (con 3 se oculta)
 //   GET    /api/semana                                   coche de la semana
+//   GET    /api/reto                                     reto de la semana (tema, participantes y
+//                                                        ganador del anterior). Publicar con
+//                                                        { reto: true } participa; ?reto=N filtra
 //   GET    /api/coche/:id                                página para compartir
 //                                                        (vista previa en redes) que
 //                                                        abre el coche en la app
@@ -48,6 +51,26 @@ const LIMITES = {
   semana: 7 * 24 * 3600 * 1000,
 };
 
+// ---- Retos semanales ----
+// Un tema por semana, en orden. Para cambiarlos sin tocar el código, escribe
+// en la carpeta de datos un retos.json con la misma forma ([{ tema, texto }]);
+// se lee al arrancar.
+
+const RETOS_POR_DEFECTO = [
+  { tema: 'El coche más gatuno', texto: 'Orejas, bigotes, huellas… ¡que maúlle!' },
+  { tema: 'Bomberos al rescate', texto: 'Un coche de emergencias para apagar fuegos.' },
+  { tema: 'Todo rosa', texto: 'Cuanto más rosa, mejor.' },
+  { tema: 'Rally en el barro', texto: 'Listo para saltar, ensuciarse y ganar.' },
+  { tema: 'Coche del futuro', texto: 'Neones, alerones y formas que aún no existen.' },
+  { tema: 'Furgo de vacaciones', texto: 'Tablas, bacas y todo lo necesario para el viaje.' },
+  { tema: 'El más pequeño', texto: 'Encoge la base todo lo que puedas.' },
+  { tema: 'Clásico de abuelo', texto: 'Cromados, colores suaves y mucho estilo.' },
+  { tema: 'Monstruo de la montaña', texto: 'Ruedas enormes y suspensión por las nubes.' },
+  { tema: 'Coche de carreras', texto: 'Dorsal, franjas y aerodinámica.' },
+];
+// Lunes 1 de enero de 2024 (UTC): la semana 0 de los retos.
+const LUNES0 = Date.UTC(2024, 0, 1);
+
 // ---- Almacenamiento: indice.json (lista), votos.json y coches/<id>.json ----
 
 const COCHES = path.join(DATOS, 'coches');
@@ -77,6 +100,14 @@ let votos = leer('votos.json', {}); // { id: { persona: fecha } }
 let denuncias = leer('denuncias.json', {}); // { id: { persona: fecha } }
 let estadisticas = leer('estadisticas.json', {}); // { 'AAAA-MM-DD': { visitas, publicados, votos } }
 const visibles = () => indice.filter((c) => !c.oculto);
+const RETOS = (() => { const r = leer('retos.json', null); return Array.isArray(r) && r.length ? r : RETOS_POR_DEFECTO; })();
+const semanaReto = (t = Date.now()) => Math.floor((t - LUNES0) / (7 * 24 * 3600 * 1000));
+
+/** Reto de la semana n: { semana, tema, texto, termina }. */
+function reto(n = semanaReto()) {
+  const r = RETOS[((n % RETOS.length) + RETOS.length) % RETOS.length];
+  return { semana: n, tema: texto(r.tema, 60), texto: texto(r.texto, 140), termina: LUNES0 + (n + 1) * 7 * 24 * 3600 * 1000 };
+}
 
 /** Suma 1 al contador del día (se guarda como mucho cada 10 s). */
 let guardarStats = null;
@@ -218,6 +249,17 @@ async function atender(req, res) {
     return responder(res, 200, mejor ? { ...publico(mejor), votosSemana: max } : null);
   }
 
+  if (req.method === 'GET' && partes[1] === 'reto' && partes.length === 2) {
+    const n = semanaReto();
+    const de = (k) => visibles().filter((c) => c.reto === k);
+    const anterior = de(n - 1).sort((a, b) => b.votos - a.votos || a.fecha - b.fecha)[0];
+    return responder(res, 200, {
+      ...reto(n),
+      participantes: de(n).length,
+      ganador: anterior && anterior.votos > 0 ? { ...publico(anterior), tema: reto(n - 1).tema } : null,
+    });
+  }
+
   if (req.method === 'POST' && partes[1] === 'visita') {
     if (permitido('visita', persona(req), 30)) contar('visitas');
     return responder(res, 200, { ok: true });
@@ -243,10 +285,12 @@ async function atender(req, res) {
     const q = normal(url.searchParams.get('q')).trim();
     const base = url.searchParams.get('base');
     const perfil = url.searchParams.get('perfil');
+    const enReto = url.searchParams.has('reto') ? Number(url.searchParams.get('reto')) : null;
     const lista = visibles()
       .filter((c) => !q || normal(c.nombre).includes(q) || normal(c.autor).includes(q))
       .filter((c) => !base || c.base === base)
       .filter((c) => !perfil || c.perfil === perfil)
+      .filter((c) => enReto === null || c.reto === enReto)
       .sort(orden === 'votos' ? (a, b) => b.votos - a.votos || b.fecha - a.fecha : (a, b) => b.fecha - a.fecha);
     const n = LIMITES.porPagina;
     return responder(res, 200, { coches: lista.slice(pagina * n, pagina * n + n).map(publico), total: lista.length, pagina });
@@ -272,8 +316,14 @@ async function atender(req, res) {
     const autorId = String(b.autorId ?? '');
     if (/^[A-Za-z0-9_-]{8,64}$/.test(autorId)) coche.perfil = perfilDe(autorId);
     // Remezcla: de qué coche de la galería sale (si sigue existiendo).
+    if (b.reto === true) coche.reto = semanaReto(); // participa en el reto de esta semana
     const madre = indice.find((c) => c.id === String(b.origen ?? ''));
     if (madre) coche.origen = { id: madre.id, nombre: madre.nombre, autor: madre.autor };
+    // Las imágenes propias (pegatinas) las revisa el moderador antes de que se vean.
+    if ((diseno.ajustes.pegatinas ?? []).some?.((p) => p?.tipo === 'imagen')) {
+      coche.oculto = true;
+      coche.revision = 'imagen';
+    }
     guardar(`coches/${coche.id}.json`, { ...coche, diseno, foto, persona: quien });
     indice.push(coche);
     guardar('indice.json', indice);
@@ -308,6 +358,7 @@ async function atender(req, res) {
     if (!esAdmin(req)) return error(res, 403, 'Clave incorrecta');
     meta.oculto = false;
     meta.denuncias = 0;
+    delete meta.revision;
     delete denuncias[id];
     guardar('denuncias.json', denuncias);
     guardar('indice.json', indice);

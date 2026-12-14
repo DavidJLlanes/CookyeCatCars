@@ -5,7 +5,7 @@ import { ENVIRONMENTS, DEFAULT_ENVIRONMENT } from './environments.js';
 import { studioEnvironment, gradientBackground, radialTexture } from './studio.js';
 import { sky as skyTexture, rng } from '../scenes/kit.js';
 import { device } from './device.js';
-import { ESCENARIOS } from '../scenes/index.js';
+import { ESCENARIOS, HORAS } from '../scenes/index.js';
 import { mergeByMaterial } from '../car/merge.js';
 
 // Escena 3D: renderizador, cámara, luces, suelo y bucle de dibujo.
@@ -22,6 +22,12 @@ export const VIEWS = {
 
 /** Alto de la plataforma del escaparate (el coche sube lo mismo). */
 export const PLATFORM_HEIGHT = 0.09;
+
+/** ¿Está o dentro de a (o es a)? */
+const isInside = (o, a) => {
+  for (let p = o; p; p = p.parent) if (p === a) return true;
+  return false;
+};
 
 export class Viewport {
   constructor(container) {
@@ -67,7 +73,8 @@ export class Viewport {
     this.buildFloor();
     this.buildShowroom();
     this.setEnvironment(DEFAULT_ENVIRONMENT);
-    this.beforeRender = new Set();
+    this.beforeRender = new Set([() => this.animateScenery()]);
+    this.hora = 'auto';
     // Si se asigna, sustituye al dibujado normal (lo usa el render final).
     this.renderOverride = null;
 
@@ -179,13 +186,20 @@ export class Viewport {
       if (!this.sceneryCache.has(key)) {
         const built = spec.construir(rng(key.length * 7919 + key.charCodeAt(0)));
         // El suelo se queda aparte (colores por cara); el resto se une por material.
-        const suelos = [];
-        built.traverse((o) => { if (o.userData.suelo) suelos.push(o); });
-        suelos.forEach((o) => o.removeFromParent());
+        // Lo que se mueve (anima() en kit.js) también, en su sitio y sin unir.
+        built.updateMatrixWorld(true);
+        const suelos = [], animados = [];
+        built.traverse((o) => {
+          if (o.userData.suelo) suelos.push(o);
+          else if (o.userData.anima && !animados.some((a) => isInside(o, a))) animados.push(o);
+        });
+        for (const o of animados) o.matrixWorld.decompose(o.position, o.quaternion, o.scale);
+        [...suelos, ...animados].forEach((o) => o.removeFromParent());
         const g = mergeByMaterial(built);
         if (suelos.length) g.add(...suelos);
+        if (animados.length) g.add(...animados);
+        g.userData.animados = animados;
         g.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = false; } });
-        g.userData.sky = spec.cielo ? skyTexture(spec.cielo, spec.estrellas) : null;
         g.userData.spec = spec;
         this.sceneryCache.set(key, g);
       }
@@ -195,15 +209,48 @@ export class Viewport {
     this.applySceneryLook();
   }
 
-  /** Cielo, niebla y suelo del estudio según haya escenario o no. */
+  /** Hora del día del escenario (ver HORAS en scenes/index.js). */
+  setHour(key) {
+    this.hora = HORAS[key] ? key : 'auto';
+    this.applySceneryLook();
+  }
+
+  /** Cielo (con caché) de un escenario a una hora. */
+  skyFor(spec, hora) {
+    const cielo = hora?.cielo ?? spec.cielo;
+    const estrellas = hora ? !!hora.estrellas : !!spec.estrellas;
+    const key = `${cielo.join()}|${estrellas}`;
+    this.skyCache ??= new Map();
+    if (!this.skyCache.has(key)) this.skyCache.set(key, skyTexture(cielo, estrellas));
+    return this.skyCache.get(key);
+  }
+
+  /**
+   * Cielo, niebla, luz y suelo según haya escenario (visible) o no, y la
+   * hora del día. Sin escenario todo vuelve a ser el del entorno de luz.
+   */
   applySceneryLook() {
-    const g = this.scenery;
+    const g = this.scenery?.visible ? this.scenery : null;
     const spec = g?.userData.spec;
+    const e = ENVIRONMENTS[this.envKey];
     if (this.reflector) this.reflector.visible = !g;
     this.disc.visible = !g;
     this.ground.visible = !g; // el escenario recibe las sombras él mismo
-    this.scene.background = g?.userData.sky ?? this.envCache.get(this.envKey)?.bg ?? null;
-    this.scene.fog = spec?.niebla ? new THREE.Fog(...spec.niebla) : null;
+    const hora = spec && !spec.horaFija && this.hora !== 'auto' ? HORAS[this.hora] : null;
+    // Luz: la del entorno, cambiada por la hora si la hay.
+    this.sun.color.set(hora?.sol.color ?? e.luz.color);
+    this.sun.intensity = e.luz.intensidad * (hora?.sol.intensidad ?? 1);
+    this.sun.position.set(...(hora?.sol.posicion ?? e.luz.posicion));
+    this.scene.environmentIntensity = e.entorno * (hora?.reflejos ?? 1);
+    this.renderer.toneMappingExposure = e.exposicion * (hora?.exposicion ?? 1);
+    if (!spec) {
+      this.scene.background = this.envCache.get(this.envKey)?.bg ?? null;
+      this.scene.fog = null;
+    } else {
+      this.scene.background = this.skyFor(spec, hora);
+      const [color, cerca, lejos] = spec.niebla ?? ['#ffffff', 40, 90];
+      this.scene.fog = spec.niebla || hora ? new THREE.Fog(hora ? (hora.niebla ?? hora.cielo[1]) : color, cerca, lejos) : null;
+    }
     this.placeBlob();
   }
 
@@ -211,9 +258,16 @@ export class Viewport {
   showScenery(on) {
     if (!this.scenery) return;
     this.scenery.visible = on;
-    this.scene.fog = on && this.scenery.userData.spec.niebla ? new THREE.Fog(...this.scenery.userData.spec.niebla) : null;
-    if (!on) this.scene.background = this.envCache.get(this.envKey)?.bg ?? null;
-    else this.scene.background = this.scenery.userData.sky;
+    this.applySceneryLook();
+  }
+
+  /** Mueve lo animado del escenario (nubes, aspas, olas…). */
+  animateScenery() {
+    const now = performance.now() / 1000;
+    const dt = Math.min(0.1, now - (this.lastTick ?? now));
+    this.lastTick = now;
+    if (!this.scenery?.visible) return;
+    for (const o of this.scenery.userData.animados) o.userData.anima(o, now, dt);
   }
 
   /** Altura del suelo bajo el coche (sube con la plataforma). */
@@ -275,12 +329,13 @@ export class Viewport {
     }
     const cached = this.envCache.get(key);
     this.scene.environment = cached.env;
-    this.scene.background = this.scenery?.userData.sky ?? cached.bg;
+    this.scene.background = cached.bg;
     this.scene.environmentIntensity = e.entorno;
     this.renderer.toneMappingExposure = e.exposicion;
     this.sun.color.set(e.luz.color);
     this.sun.intensity = e.luz.intensidad;
     this.sun.position.set(...e.luz.posicion);
+    if (this.disc) this.applySceneryLook(); // luz y cielo con el escenario y la hora
     this.ground.material.opacity = e.sombra;
     this.blob.material.opacity = 0.35 + e.sombra * 0.5;
     this.floorMat.color.set(e.suelo.color);

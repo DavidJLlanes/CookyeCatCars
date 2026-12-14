@@ -12,7 +12,7 @@ arrastrando puntos, le pones piezas y lo pintas.
 - **Forma**: toca un punto azul y arrastra sus flechas. El otro lado se mueve
   en espejo y cada punto tiene un límite, así que la forma no se rompe.
   Quita *Simetría* (Forma) para mover cada lado por separado; *Igualar los
-  dos lados* lo deshace. Las piezas laterales siguen al lado derecho.
+  dos lados* lo deshace. Las piezas se doblan solas para seguir a cada lado.
 - **Piezas**: cada hueco (ranura) admite una pieza: paragolpes, alerón,
   escape, techo, capó, luces, snorkel, vinilos, neón, piezas de fantasía…
   La nueva sustituye a la anterior y a la de serie. Si choca con otra pieza
@@ -22,8 +22,9 @@ arrastrando puntos, le pones piezas y lo pintas.
   subirla, bajarla, adelantarla, atrasarla, cambiarla de tamaño o darle su
   propio color.
 - **Pegatinas**: elige tipo (texto, número, huella, cara de gato, estrella,
-  rayo, corazón, llama, bandera a cuadros), color, tamaño y giro, pulsa
-  *Colocar* y toca la carrocería. Pueden ir en los dos lados y siguen la
+  rayo, corazón, llama, bandera a cuadros) o sube tu propia imagen, color,
+  tamaño y giro, pulsa *Colocar* y toca la carrocería. En la galería, los
+  coches con imagen propia se ven cuando el moderador los aprueba. Pueden ir en los dos lados y siguen la
   forma al deformar.
 - **◐ Comparar** (mantén pulsado o tecla **B**): enseña la base de serie.
 - **🎲 Diseño al azar** (tecla **R**): colores, ruedas y piezas que encajan,
@@ -33,11 +34,18 @@ arrastrando puntos, le pones piezas y lo pintas.
 - **🃏 Tarjeta coleccionable** (Fotos): PNG con foto, estadísticas y rareza.
 - **Pintura**: color, acabado, techo bicolor, plásticos, lunas, aletas y
   paragolpes en su propio color, color de vinilos y número del dorsal.
+  Dibujos: camuflaje, fibra de carbono, degradado, cuadros, lunares, rayas y
+  tigre, con su color y tamaño.
+- **Ruedas y suspensión**: altura, ruedas delanteras giradas e inclinación
+  del morro (para las fotos).
   Vinilos: franjas, llamas en el capó, dorsal de carreras, huellas de gato y bitono.
-- **Escena**: 11 escenarios low-poly (ciudad, bosque, playa, desierto,
-  montaña nevada, taller, boxes del circuito, ciudad de noche, granja, luna y
-  parque CookyeCat) o el estudio; luz y reflejos, plataforma de escaparate,
-  giro automático y focos de colores.
+- **Escena**: 12 escenarios low-poly con vida (ciudad, bosque, playa,
+  desierto, montaña nevada, taller, boxes del circuito, ciudad de noche,
+  granja, luna, aparcamiento y parque CookyeCat) o el estudio, con hora del
+  día (mañana, mediodía, atardecer, noche); luz y reflejos, plataforma de
+  escaparate, giro automático y focos de colores.
+- **🅿️ Garaje 3D** (tecla **G**, o en Guardar y compartir): tus coches de
+  *Mis diseños* aparcados juntos, con foto de grupo. Toca un nombre para abrirlo.
 - **Fotos**: encuadres preparados, fondo transparente, marco con el nombre
   del coche y tres tamaños.
 - **🏁 Conducir** (tecla **C**): da vueltas a un circuito con tu coche.
@@ -46,14 +54,17 @@ arrastrando puntos, le pones piezas y lo pintas.
   coche (con foto en la vista previa de WhatsApp y redes), ábrelo y
   remézclalo (sale como «Remezcla de…»), denuncia lo inadecuado y mira el
   coche de la semana. Busca por nombre o base, filtra *Mis coches* o los de
-  un autor, y el moderador ve visitas y publicaciones por semana. Necesita el servidor de la galería (ver abajo).
+  un autor, y el moderador ve visitas y publicaciones por semana. Cada
+  semana hay un **reto** con tema: al publicar puedes participar, y el más
+  votado gana (sale en la galería la semana siguiente). Necesita el servidor de la galería (ver abajo).
 - **Sonido**: motor al conducir y efectos al poner piezas (se quita en Escena).
 - **Instalable**: en el móvil, «Añadir a pantalla de inicio»; funciona sin
   conexión salvo la galería (`public/sw.js`, `public/manifest.webmanifest`).
-- **Guardar y compartir**: autoguardado, Mis diseños, enlace para compartir
-  (el diseño va dentro del enlace), JSON, y modelo 3D en GLB y STL.
+- **Guardar y compartir**: autoguardado, Mis diseños, copia de seguridad de
+  todos tus diseños en un archivo (y recuperarla en otro dispositivo), enlace
+  para compartir (el diseño va dentro del enlace), JSON, y modelo 3D en GLB y STL.
 - **Atajos**: Ctrl+Z / Ctrl+Y deshacer y rehacer, 1 a 6 vistas, P puntos,
-  R diseño al azar, H historial, B comparar, C conducir. El botón **?** abre la ayuda.
+  R diseño al azar, H historial, B comparar, C conducir, G garaje. El botón **?** abre la ayuda.
 - **Móvil**: el panel es una hoja inferior (botón ☰) y los puntos son más grandes.
 
 ## Desarrollo
@@ -63,7 +74,19 @@ npm install
 npm run dev       # app en local
 npm run galeria   # servidor de la galería (otra terminal); /api ya va a él
 npm run build     # genera dist/
+npm test          # compila y prueba la app en un navegador sin pantalla
 ```
+
+`npm test` arranca la app y una galería de prueba y comprueba lo principal
+(forma, piezas, escenarios, dibujos, pegatinas, garaje, copia de seguridad,
+galería y retos). Si algo falla, termina con error. La primera vez en un
+servidor hace falta el navegador: `npx playwright install --with-deps chromium`
+(o Google Chrome / Chromium instalado). `npm test -- garaje` prueba solo las
+que contienen esa palabra. Las pruebas están en `tests/run.mjs`.
+
+La app se descarga por partes: three.js va en su propio archivo (se queda en
+caché entre versiones) y la galería, conducir, el garaje, la tarjeta y los
+exportadores se descargan la primera vez que se usan (`src/core/lazy.js`).
 
 ## Estructura
 
@@ -78,7 +101,10 @@ src/
   editor/       puntos arrastrables e historial
   io/           guardar, compartir, exportar y fotos
   drive/        modo conducir y circuito
-  scenes/       escenarios de fondo (index.js) y sus piezas low-poly (kit.js)
+  scenes/       escenarios de fondo y horas (index.js) y sus piezas low-poly (kit.js)
+  garage/       garaje 3D con Mis diseños
+tests/
+  run.mjs       pruebas en navegador (npm test)
   ui/           panel, barra, galería online, avisos y tutorial
 server/
   galeria.mjs   servidor de la galería (Node, sin dependencias)
@@ -98,7 +124,14 @@ server/
 - **Entorno de luz**: `src/core/environments.js`.
 - **Escenario de fondo**: una entrada en `ESCENARIOS` de `src/scenes/index.js`
   (cielo, niebla, luz y `construir`); árboles, rocas, edificios… en
-  `src/scenes/kit.js`. El panel lo lista solo.
+  `src/scenes/kit.js`. El panel lo lista solo. Lo que se mueve se marca con
+  `anima(objeto, fn)` (kit.js). **Hora del día**: `HORAS` en el mismo archivo.
+- **Dibujo de pintura**: una entrada en `DIBUJOS` de `src/car/patterns.js` (un trozo de GLSL).
+- **Temas de los retos**: `RETOS_POR_DEFECTO` en `server/galeria.mjs`, o un
+  `retos.json` en la carpeta de datos de la galería (sin tocar el código).
+- **Garaje 3D**: `GARAJE` en `src/garage/Garage.js` (cuántos coches, plaza, cámara).
+- **Parte que se descarga al usarla**: `lazy(() => import(…))` como `loadGarage` en `src/App.js`.
+- **Prueba nueva**: otra `prueba('nombre', …)` en `tests/run.mjs`.
 - **Plantilla de estilo**: una entrada en `PLANTILLAS` de `src/car/templates.js`.
 - **Estadísticas y rareza de la tarjeta**: `src/car/stats.js`.
 - **Tipo de pegatina**: una entrada en `PEGATINAS` de `src/car/stickers.js` (su dibujo en canvas).

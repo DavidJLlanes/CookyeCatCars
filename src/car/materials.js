@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyPattern } from './patterns.js';
 
 // Materiales del coche modular. Los bloques, detalles y piezas eligen uno por
 // su clave. Para añadir un material: una entrada en createMaterials() y, si
@@ -67,6 +68,14 @@ export function applyDesign(m, d, base = {}) {
     m[k].copy(m[src]);
     if (own) m[k].color.set(color);
   }
+  // Dibujo de la pintura (car/patterns.js): en la carrocería, el techo si no
+  // es bicolor, y aletas y paragolpes cuando copian la pintura.
+  const dibujo = { dibujo: d.dibujo, color: d.colorDibujo, escala: d.escalaDibujo };
+  const sinDibujo = { dibujo: 'ninguno' };
+  applyPattern(m.pintura, dibujo);
+  applyPattern(m.techo, d.techoBicolor ? sinDibujo : dibujo);
+  applyPattern(m.aleta, (base.aletas?.material ?? 'pintura') === 'pintura' && !d.aletasPropias ? dibujo : sinDibujo);
+  applyPattern(m.paragolpes, base.paragolpes?.material === 'pintura' && !d.paragolpesPropios ? dibujo : sinDibujo);
   m.cristal.color.set((LUNAS[d.lunas] ?? LUNAS.oscuro).color);
   for (const mat of Object.values(m)) {
     if (mat.flatShading !== !d.suavizado) {

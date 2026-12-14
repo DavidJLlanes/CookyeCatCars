@@ -15,6 +15,7 @@ export const TUTORIAL = {
     ['P', 'Mostrar u ocultar puntos'],
     ['R', 'Diseño al azar (mantiene la base)'],
     ['C', 'Conducir (WASD o flechas, Esc para salir)'],
+    ['G', 'Garaje 3D con Mis diseños'],
     ['H', 'Historial con miniaturas'],
     ['B (mantener)', 'Comparar con la base de serie'],
     ['Tocar una pieza', 'Ajustarla (altura, posición, tamaño y color)'],

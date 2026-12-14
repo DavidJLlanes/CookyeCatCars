@@ -4,16 +4,16 @@ import { SLOTS, GROUPS } from '../parts/index.js';
 import { LLANTAS, NEUMATICOS } from '../car/wheels.js';
 import { ACABADOS, LUNAS } from '../car/materials.js';
 import { PALETTE } from '../car/paints.js';
-import { PEGATINAS } from '../car/stickers.js';
+import { DIBUJOS } from '../car/patterns.js';
+import { PEGATINAS, readImage } from '../car/stickers.js';
 import { PLANTILLAS } from '../car/templates.js';
 import { ENVIRONMENTS } from '../core/environments.js';
-import { ESCENARIOS } from '../scenes/index.js';
+import { ESCENARIOS, HORAS } from '../scenes/index.js';
 import { VIEWS } from '../core/Viewport.js';
 import { device } from '../core/device.js';
 import { serialize } from '../io/design.js';
 import { exportGLB, exportSTL, photo, PHOTO } from '../io/export.js';
-import { collectorCard } from '../io/card.js';
-import { library } from '../io/library.js';
+import { misDisenos, exportBackup, importBackup } from '../io/myDesigns.js';
 import { shareLink, copyToClipboard } from '../io/share.js';
 import { download, pickTextFile, slug } from '../io/files.js';
 import { toast } from './Toast.js';
@@ -22,7 +22,6 @@ import { sound } from '../core/sound.js';
 /** { nombre visible: clave } a partir de un catálogo { clave: { nombre } }. */
 const options = (catalog) => Object.fromEntries(Object.entries(catalog).map(([k, v]) => [v.nombre, k]));
 
-const misDisenos = library('cookyecatcars:garaje');
 
 // Panel lateral. Cada sección se crea en su propia función; para añadir una
 // sección nueva basta con otra función build…() y su llamada en el constructor.
@@ -108,7 +107,7 @@ export class Panel {
       tpl.plantilla = '';
       this.refresh();
     });
-    f.add({ drive: () => app.drive.enter() }, 'drive').name('🏁 Conducir');
+    f.add({ drive: () => app.startDrive() }, 'drive').name('🏁 Conducir');
   }
 
   buildPaint() {
@@ -128,6 +127,9 @@ export class Panel {
     f.addColor(proxy, 'colorTecho').name('Color del techo').onChange(() => this.look());
     f.addColor(proxy, 'colorDetalles').name('Plásticos').onChange(() => this.look());
     f.addColor(proxy, 'colorVinilo').name('Vinilos').onChange(() => this.look());
+    f.add(proxy, 'dibujo', options(DIBUJOS)).name('Dibujo de la pintura').onChange(() => this.look());
+    f.addColor(proxy, 'colorDibujo').name('Color del dibujo').onChange(() => this.look());
+    f.add(proxy, 'escalaDibujo', 0.4, 3, 0.05).name('Tamaño del dibujo').onChange(() => this.look());
     f.add(proxy, 'lunas', options(LUNAS)).name('Lunas').onChange(() => this.look());
     f.add(proxy, 'aletasPropias').name('Aletas en otro color').onChange(() => this.look());
     f.addColor(proxy, 'colorAletas').name('Color de aletas').onChange(() => this.look());
@@ -266,11 +268,32 @@ export class Panel {
     f.add(v, 'tam', 0.1, 1.2, 0.01).name('Tamaño').onChange((t) => set('tam', t, false)).onFinishChange((t) => set('tam', t));
     f.add(v, 'grados', -180, 180, 1).name('Giro').onChange((g) => set('giro', (g * Math.PI) / 180, false)).onFinishChange((g) => set('giro', (g * Math.PI) / 180));
     f.add(v, 'espejo').name('En los dos lados').onChange((e) => set('espejo', e));
+    f.add({ img: () => this.pickStickerImage(set) }, 'img').name('🖼 Subir imagen propia…');
     f.add({ put: () => app.picker.setMode('pegatina') }, 'put').name('➕ Colocar: toca el coche');
     if (i >= 0) {
       f.add({ del: () => { app.removeSticker(i); this.stickerIndex = -1; this.fillStickers(); } }, 'del').name('🗑 Quitar la elegida');
     }
     if (list.length) f.add({ all: () => { app.setStickers([]); this.stickerIndex = -1; } }, 'all').name('Quitar todas');
+  }
+
+  /** Elige una imagen del dispositivo y la convierte en pegatina. */
+  pickStickerImage(set) {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      try {
+        const { img, asp } = await readImage(file);
+        set('img', img, false); set('asp', asp, false); set('tipo', 'imagen');
+        this.fillStickers();
+        toast(this.stickerIndex < 0 ? 'Imagen lista: toca «Colocar» y luego el coche' : 'Imagen cambiada');
+      } catch {
+        toast('No se pudo leer esa imagen');
+      }
+    };
+    input.click();
   }
 
   buildWheels() {
@@ -282,6 +305,9 @@ export class Panel {
     f.add(p, 'neumaticos', options(NEUMATICOS)).name('Neumáticos').onChange(wheels);
     f.addColor(p, 'colorLlantas').name('Color de llantas').onChange(() => this.look());
     f.add(p, 'suspension', -0.08, 0.25, 0.01).name('Altura').onChange((v) => app.car.setSuspension(v)).onFinishChange(() => app.changed());
+    const stance = () => app.car.setStance(app.design.giroRuedas, app.design.inclinacion);
+    f.add(p, 'giroRuedas', -30, 30, 1).name('Giro de las ruedas').onChange(stance).onFinishChange(() => app.changed());
+    f.add(p, 'inclinacion', -3, 3, 0.1).name('Inclinación (morro)').onChange(stance).onFinishChange(() => app.changed());
     f.close();
   }
 
@@ -305,6 +331,7 @@ export class Panel {
       this.look();
       this.gui.controllersRecursive().forEach((c) => c.updateDisplay());
     });
+    f.add(this.proxy, 'hora', options(HORAS)).name('Hora del día').onChange(() => this.look());
     f.add(this.proxy, 'entorno', options(ENVIRONMENTS)).name('Luz y reflejos').onChange(() => this.look());
     f.add(this.proxy, 'verRejilla').name('Rejilla').onChange(() => app.applyLook());
     f.add(this.proxy, 'plataforma').name('Plataforma de escaparate').onChange(() => app.applyLook());
@@ -326,7 +353,7 @@ export class Panel {
     f.add(PHOTO, 'marco').name('Marco con el nombre');
     f.add(PHOTO, 'escala', { Normal: 1, Grande: 2, 'Muy grande': 4 }).name('Tamaño');
     f.add({ go: () => photo(this.app).then(() => toast('Foto guardada')) }, 'go').name('📷 Hacer foto');
-    f.add({ card: () => collectorCard(this.app).then((r) => toast(`🃏 Tarjeta ${r.rareza.toLowerCase()} guardada`)) }, 'card').name('🃏 Tarjeta de coleccionista');
+    f.add({ card: () => import('../io/card.js').then(({ collectorCard }) => collectorCard(this.app)).then((r) => toast(`🃏 Tarjeta ${r.rareza.toLowerCase()} guardada`)) }, 'card').name('🃏 Tarjeta de coleccionista');
     f.close();
   }
 
@@ -362,6 +389,21 @@ export class Panel {
       refreshList();
     } }, 'del').name('Borrar de Mis diseños');
     refreshList();
+    f.add({ garage: () => app.openGarage() }, 'garage').name('🅿️ Ver mi garaje 3D (G)');
+    f.add({ backup: () => {
+      const n = exportBackup(app);
+      toast(`Copia guardada: ${n} ${n === 1 ? 'diseño' : 'diseños'} y el abierto`);
+    } }, 'backup').name('📦 Copia de todos mis diseños');
+    f.add({ restore: async () => {
+      try {
+        const n = importBackup(await pickTextFile());
+        if (n < 0) return toast('Ese archivo no es una copia de CookyeCat Cars');
+        refreshList();
+        toast(n ? `Recuperados ${n} ${n === 1 ? 'diseño' : 'diseños'} en Mis diseños` : 'Ya tenías todos esos diseños');
+      } catch {
+        toast('No se pudo leer el archivo');
+      }
+    } }, 'restore').name('📥 Recuperar una copia');
 
     f.add({ share: async () => {
       const link = await shareLink(serialize(app));
@@ -369,7 +411,7 @@ export class Panel {
       toast(ok ? 'Enlace copiado al portapapeles' : 'No se pudo copiar: el enlace está en la barra de direcciones');
       if (!ok) history.replaceState(null, '', link);
     } }, 'share').name('🔗 Copiar enlace para compartir');
-    f.add({ gal: () => app.gallery.open() }, 'gal').name('🌍 Galería online');
+    f.add({ gal: () => app.openGallery() }, 'gal').name('🌍 Galería online');
     f.add({ exp: () => download(JSON.stringify(serialize(app), null, 2), `${slug(app.design.nombre)}.json`, 'application/json') }, 'exp').name('Exportar diseño (.json)');
     f.add({ imp: async () => {
       try {
@@ -382,7 +424,7 @@ export class Panel {
       }
     } }, 'imp').name('Importar diseño (.json)');
     f.add({ glb: () => exportGLB(app).then(() => toast('Modelo GLB exportado')) }, 'glb').name('Exportar modelo 3D (.glb)');
-    f.add({ stl: () => { exportSTL(app); toast('Modelo STL exportado'); } }, 'stl').name('Exportar para impresión 3D (.stl)');
+    f.add({ stl: () => exportSTL(app).then(() => toast('Modelo STL exportado')) }, 'stl').name('Exportar para impresión 3D (.stl)');
     f.add({ reset: () => { app.newDesign(); toast('Diseño nuevo'); } }, 'reset').name('Nuevo diseño');
     f.close();
   }

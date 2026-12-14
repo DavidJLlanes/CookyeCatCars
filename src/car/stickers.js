@@ -8,6 +8,7 @@ import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 //
 // Formato de una pegatina (design.pegatinas[]):
 //   { tipo, texto, color, p: [x, y, z], n: [nx, ny, nz], tam, giro, espejo }
+// La de imagen propia lleva además img (data URL, pequeña) y asp (ancho / alto).
 //
 // Para un tipo nuevo: una entrada en PEGATINAS con su dibujo en un canvas.
 // `aspecto` es ancho / alto (un número o una función de la pegatina).
@@ -122,6 +123,44 @@ export const PEGATINAS = {
       }
     },
   },
+  imagen: {
+    nombre: 'Imagen propia',
+    imagen: true, // se dibuja la foto que sube la persona (ver readImage)
+    aspecto: (s) => s.asp ?? 1,
+    dibujar: (g, s, w, h) => { // sin imagen todavía: un hueco con un signo +
+      g.strokeStyle = s.color; g.lineWidth = 10; g.setLineDash([18, 12]);
+      g.strokeRect(8, 8, w - 16, h - 16);
+      g.setLineDash([]); g.fillStyle = s.color; g.fillRect(w / 2 - 8, h / 2 - 50, 16, 100); g.fillRect(w / 2 - 50, h / 2 - 8, 100, 16);
+    },
+  },
+};
+
+/** Lado mayor de una imagen propia, en píxeles (se guarda dentro del diseño). */
+const IMG_MAX = 256;
+
+/**
+ * Lee una imagen del dispositivo y la deja pequeña para guardarla en el
+ * diseño: { img: data URL, asp }. Se queda con lo que pese menos (WebP o PNG).
+ */
+export async function readImage(file) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, IMG_MAX / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(bmp.width * k));
+  c.height = Math.max(1, Math.round(bmp.height * k));
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close?.();
+  const webp = c.toDataURL('image/webp', 0.82);
+  const png = c.toDataURL('image/png');
+  const img = webp.startsWith('data:image/webp') && webp.length < png.length ? webp : png;
+  return { img, asp: Math.round((c.width / c.height) * 1000) / 1000 };
+}
+
+/** Huella corta de un texto largo (para la caché de materiales). */
+const hash = (t) => {
+  let h = 0;
+  for (let i = 0; i < t.length; i += 7) h = (Math.imul(h, 31) + t.charCodeAt(i)) | 0;
+  return `${t.length}:${h}`;
 };
 
 export const STICKER_DEFAULT = { tipo: 'huella', texto: 'CookyeCat', color: '#15171c', tam: 0.35, giro: 0, espejo: true };
@@ -136,13 +175,25 @@ const aspectOf = (s) => {
 function material(s) {
   const def = PEGATINAS[s.tipo] ?? PEGATINAS.huella;
   const asp = aspectOf(s);
-  const key = `${s.tipo}|${s.texto}|${s.color}`;
+  const foto = def.imagen && typeof s.img === 'string' && s.img.startsWith('data:image/');
+  const key = foto ? `img|${hash(s.img)}` : `${s.tipo}|${s.texto}|${s.color}`;
   if (!cache.has(key)) {
     const c = document.createElement('canvas');
     c.width = Math.round(256 * Math.max(1, asp));
     c.height = 256;
     def.dibujar(c.getContext('2d'), { ...STICKER_DEFAULT, ...s }, c.width, c.height);
     const map = new THREE.CanvasTexture(c);
+    if (foto) {
+      // La foto llega un momento después: se pinta encima del hueco.
+      const im = new Image();
+      im.onload = () => {
+        const g = c.getContext('2d');
+        g.clearRect(0, 0, c.width, c.height);
+        g.drawImage(im, 0, 0, c.width, c.height);
+        map.needsUpdate = true;
+      };
+      im.src = s.img;
+    }
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 4;
     cache.set(key, new THREE.MeshStandardMaterial({

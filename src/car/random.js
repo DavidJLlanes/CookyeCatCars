@@ -1,3 +1,4 @@
+import { DIBUJOS } from './patterns.js';
 import { BASES } from '../bases/index.js';
 import { SLOTS, GROUPS, conflictsWith } from '../parts/index.js';
 import { LLANTAS, NEUMATICOS } from './wheels.js';
@@ -14,6 +15,7 @@ const PROB = {
   fantasia: 0.12, // ranuras del grupo Fantasía
   techoBicolor: 0.2,
   llantasDeSerie: 0.3,
+  dibujo: 0.15, // pintura con dibujo (car/patterns.js)
 };
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -37,6 +39,8 @@ export function randomDesign(base) {
     neumaticos: serie ? (b.neumaticos ?? 'calle') : pick(Object.keys(NEUMATICOS)),
     suspension: Math.round((Math.random() * 0.16 - 0.04) * 100) / 100,
     numero: 1 + Math.floor(Math.random() * 99),
+    dibujo: Math.random() < PROB.dibujo ? pick(Object.keys(DIBUJOS).filter((k) => k !== 'ninguno')) : 'ninguno',
+    colorDibujo: pick(colors().filter((c) => c !== color)),
   };
 }
 

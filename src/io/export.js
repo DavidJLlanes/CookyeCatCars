@@ -1,5 +1,3 @@
-import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
-import { STLExporter } from 'three/addons/exporters/STLExporter.js';
 import { download, slug } from './files.js';
 
 // Exportar el coche como modelo 3D (GLB para Blender, STL para impresión 3D)
@@ -13,7 +11,9 @@ export function hideHelpers(app) {
   return () => list.forEach((o, i) => { o.visible = prev[i]; });
 }
 
+// Los exportadores se descargan al usarlos (no hacen falta para diseñar).
 export async function exportGLB(app) {
+  const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
   const restore = hideHelpers(app);
   try {
     const glb = await new GLTFExporter().parseAsync(app.car.group, { binary: true, onlyVisible: true });
@@ -23,7 +23,8 @@ export async function exportGLB(app) {
   }
 }
 
-export function exportSTL(app) {
+export async function exportSTL(app) {
+  const { STLExporter } = await import('three/addons/exporters/STLExporter.js');
   const restore = hideHelpers(app);
   try {
     const data = new STLExporter().parse(app.car.group, { binary: true });

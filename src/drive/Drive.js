@@ -95,6 +95,7 @@ export class Drive {
     car.group.position.y = 0;
     car.group.rotation.y = this.heading;
     for (const w of car.wheelGroup.children) w.rotation.order = 'YXZ';
+    car.body.rotation.x = 0;
     this.place();
     vp.camera.position.copy(this.chasePoint());
     this.last = performance.now();
@@ -122,6 +123,7 @@ export class Drive {
     car.group.position.set(0, s.carY, 0);
     car.group.rotation.set(0, 0, 0);
     for (const w of car.wheelGroup.children) w.rotation.set(0, 0, 0);
+    car.applyStance(); // vuelve la postura del diseño
     vp.blob.position.x = vp.blob.position.z = 0;
     vp.blob.rotation.z = 0;
     vp.sun.position.copy(s.sun);

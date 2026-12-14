@@ -1,0 +1,334 @@
+#!/usr/bin/env node
+// Pruebas de CookyeCat Cars en un navegador de verdad (sin GPU, sin pantalla).
+//
+//   npm test           compila, arranca la app y una galería de prueba y
+//                      comprueba lo principal. Termina con código 1 si algo falla.
+//   npm test -- gato   solo las pruebas cuyo nombre contiene «gato»
+//
+// La primera vez en un servidor hace falta el navegador de pruebas:
+//   npx playwright install --with-deps chromium
+// (o tener Google Chrome / Chromium instalado: se usa si está).
+//
+// Para una prueba nueva: otra llamada a prueba('nombre', async ({ page, app }) => …).
+// app(fn) ejecuta fn dentro de la página con la app (window.cookyecat) como argumento.
+
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PUERTO_APP = 4317;
+const PUERTO_GALERIA = 18899;
+const filtro = process.argv[2]?.toLowerCase() ?? '';
+
+// ---- Mini corredor de pruebas ----
+
+const pruebas = [];
+const prueba = (nombre, fn) => pruebas.push({ nombre, fn });
+function igual(real, esperado, que) {
+  if (JSON.stringify(real) !== JSON.stringify(esperado)) throw new Error(`${que}: esperaba ${JSON.stringify(esperado)} y salió ${JSON.stringify(real)}`);
+}
+function cierto(v, que) {
+  if (!v) throw new Error(que);
+}
+
+// ---- Las pruebas ----
+
+prueba('la app arranca con coche y puntos', async ({ app }) => {
+  const r = await app((a) => ({ base: a.design.base, puntos: a.handles.group.children.length, bloques: a.car.blocks.length }));
+  cierto(r.puntos > 20, `pocos puntos (${r.puntos})`);
+  cierto(r.bloques > 3, 'el coche no tiene bloques');
+});
+
+prueba('mover un punto, deshacer y rehacer', async ({ app }) => {
+  const r = await app((a) => {
+    const h = a.handles.group.children.find((x) => x.userData.b.id === 'cabina' && x.userData.k === 2 && x.userData.i === 1);
+    a.handles.select(h);
+    h.position.y += 1; a.handles.onDrag(); a.changed();
+    const dy = () => +(a.car.byId.cabina.verts[1][2].y - a.car.byId.cabina.rest[1][2].y).toFixed(3);
+    const movido = dy();
+    a.history.undo(); const deshecho = dy();
+    a.history.redo(); const rehecho = dy();
+    return { movido, deshecho, rehecho };
+  });
+  cierto(r.movido > 0 && r.movido < 1, `el límite no funciona (${r.movido})`);
+  igual(r.deshecho, 0, 'deshacer');
+  igual(r.rehecho, r.movido, 'rehacer');
+});
+
+prueba('piezas: poner, quitar y zonas', async ({ app }) => {
+  const r = await app((a) => {
+    a.setSlot('paragolpesDelantero', 'deportivo');
+    const oculto = a.car.byId.paragolpesDelantero.hidden;
+    a.setSlot('paragolpesDelantero', 'serie');
+    a.setSlot('escape', 'doble');
+    return { oculto, vuelve: !a.car.byId.paragolpesDelantero.hidden, piezas: a.car.partsGroup.children.map((o) => o.userData.ranura) };
+  });
+  cierto(r.oculto, 'el paragolpes de serie no se ocultó');
+  cierto(r.vuelve, 'el paragolpes de serie no volvió');
+  cierto(r.piezas.includes('escape'), 'no se puso el escape');
+});
+
+prueba('todas las bases se construyen', async ({ app }) => {
+  const r = await app(async (a) => {
+    const malas = [];
+    for (const id of Object.keys(a.modules.BASES)) { a.setBase(id); if (!a.car.blocks.length) malas.push(id); }
+    return malas;
+  });
+  igual(r, [], 'bases sin bloques');
+});
+
+prueba('🎲 cambia el diseño pero no la base ni la escena', async ({ app }) => {
+  const r = await app((a) => {
+    a.setBase('suv'); a.design.escenario = 'bosque'; a.applyLook();
+    const antes = a.design.color + a.design.llantas;
+    let cambia = false;
+    for (let i = 0; i < 5 && !cambia; i++) { a.randomize(); cambia = a.design.color + a.design.llantas !== antes; }
+    return { base: a.design.base, escenario: a.design.escenario, cambia };
+  });
+  igual(r.base, 'suv', 'base');
+  igual(r.escenario, 'bosque', 'escenario');
+  cierto(r.cambia, 'el diseño no cambió');
+});
+
+prueba('escenarios y horas del día', async ({ app, errores }) => {
+  const r = await app(async (a) => {
+    const malos = [];
+    for (const k of ['ciudad', 'bosque', 'playa', 'desierto', 'nieve', 'taller', 'circuito', 'noche', 'granja', 'luna', 'aparcamiento', 'gatos']) {
+      for (const h of ['auto', 'noche']) {
+        a.design.escenario = k; a.design.hora = h; a.applyLook(); a.viewport.render();
+        if (!a.viewport.scenery) malos.push(`${k}/${h}`);
+      }
+    }
+    a.design.escenario = 'estudio'; a.design.hora = 'auto'; a.applyLook();
+    return { malos, sinEscenario: !a.viewport.scenery };
+  });
+  igual(r.malos, [], 'escenarios que no salen');
+  cierto(r.sinEscenario, 'el estudio no quita el escenario');
+  igual(errores(), [], 'errores al dibujar');
+});
+
+prueba('pinturas con dibujo compilan', async ({ app, errores }) => {
+  await app((a) => {
+    for (const d of ['camuflaje', 'carbono', 'degradado', 'cuadros', 'puntos', 'rayas', 'tigre', 'ninguno']) {
+      a.design.dibujo = d; a.applyLook(); a.viewport.render();
+    }
+  });
+  igual(errores(), [], 'errores de shader');
+});
+
+prueba('pegatinas de texto y de imagen propia', async ({ app }) => {
+  const r = await app(async (a) => {
+    a.setStickers([]);
+    const c = document.createElement('canvas'); c.width = 300; c.height = 150;
+    const g = c.getContext('2d'); g.fillStyle = '#d21f26'; g.fillRect(0, 0, 300, 150);
+    const blob = await new Promise((res) => c.toBlob(res));
+    const { readImage } = a.modules.stickers;
+    const img = await readImage(blob);
+    const sitio = a.modules.stickers.stickerAt(a.car, 'puerta');
+    a.setStickers([{ tipo: 'texto', texto: 'HOLA', color: '#111111', tam: 0.5, giro: 0, espejo: true, ...sitio },
+      { tipo: 'imagen', ...img, color: '#111111', tam: 0.5, giro: 0, espejo: false, ...a.modules.stickers.stickerAt(a.car, 'capo') }]);
+    return { asp: img.asp, mallas: a.car.stickerGroup.children[0].children.length, ok: img.img.startsWith('data:image/') };
+  });
+  igual(r.asp, 2, 'proporción de la imagen');
+  cierto(r.ok, 'la imagen no se convirtió');
+  igual(r.mallas, 3, 'pegatinas proyectadas (2 de texto + 1 de imagen)');
+});
+
+prueba('asimetría: las piezas siguen al lado izquierdo', async ({ app }) => {
+  const r = await app((a) => {
+    a.setBase('compacto'); a.resetShape(); a.setSlot('retrovisores', 'deportivos');
+    const izq = () => {
+      const b = new a.modules.Box3().setFromObject(a.car.partsGroup.children.find((o) => o.userData.ranura === 'retrovisores'));
+      return +b.min.x.toFixed(3);
+    };
+    const antes = izq();
+    for (const fila of a.car.byId.carroceria.offL) for (const o of fila) o.x = -0.25;
+    for (const fila of a.car.byId.cabina.offL) for (const o of fila) o.x = -0.25;
+    a.car.update();
+    const despues = izq();
+    a.car.symmetrize(); a.car.update();
+    return { antes, despues, vuelve: izq() };
+  });
+  cierto(r.despues < r.antes - 0.15, `el retrovisor izquierdo no se movió (${r.antes} → ${r.despues})`);
+  igual(r.vuelve, r.antes, 'al igualar los lados vuelve');
+});
+
+prueba('postura: ruedas giradas e inclinación', async ({ app }) => {
+  const r = await app((a) => {
+    a.design.giroRuedas = 20; a.design.inclinacion = 2; a.applyLook();
+    const giros = a.car.wheelGroup.children.map((w) => +w.rotation.y.toFixed(2));
+    const incl = +a.car.body.rotation.x.toFixed(3);
+    a.design.giroRuedas = 0; a.design.inclinacion = 0; a.applyLook();
+    return { giradas: giros.filter((g) => g !== 0).length, incl };
+  });
+  igual(r.giradas, 2, 'ruedas delanteras giradas');
+  cierto(r.incl < 0, 'la carrocería no se inclinó');
+});
+
+prueba('autoguardado al recargar', async ({ page, app }) => {
+  await app((a) => { a.setBase('kart'); a.design.nombre = 'Prueba recarga'; a.changed(); });
+  await page.waitForTimeout(900);
+  await page.reload();
+  await esperarApp(page);
+  const r = await app((a) => [a.design.base, a.design.nombre]);
+  igual(r, ['kart', 'Prueba recarga'], 'diseño recuperado');
+});
+
+prueba('copia de seguridad: guardar y recuperar', async ({ page, app }) => {
+  await app((a) => {
+    localStorage.removeItem('cookyecatcars:garaje');
+    const lib = a.modules.misDisenos;
+    lib.save('Uno', a.modules.serialize(a)); lib.save('Dos', a.modules.serialize(a));
+  });
+  const [dl] = await Promise.all([page.waitForEvent('download'), boton(page, '📦 Copia')]);
+  const archivo = path.join(os.tmpdir(), `copia-${Date.now()}.json`);
+  await dl.saveAs(archivo);
+  await app((a) => localStorage.removeItem('cookyecatcars:garaje'));
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), boton(page, '📥 Recuperar')]);
+  await fc.setFiles(archivo);
+  await page.waitForTimeout(400);
+  const nombres = await app((a) => a.modules.misDisenos.list().sort());
+  cierto(nombres.includes('Uno') && nombres.includes('Dos'), `no se recuperaron (${nombres})`);
+});
+
+prueba('garaje 3D con los diseños guardados', async ({ app }) => {
+  const r = await app(async (a) => {
+    await a.openGarage();
+    const coches = a.garage.group.children.length;
+    const activo = a.garage.active;
+    a.garage.exit();
+    return { coches, activo, vuelve: a.car.group.visible && !a.garage.active };
+  });
+  cierto(r.activo, 'el garaje no se abrió');
+  cierto(r.coches >= 3, `pocos coches en el garaje (${r.coches})`);
+  cierto(r.vuelve, 'al salir no vuelve el editor');
+});
+
+prueba('exportar GLB y STL', async ({ page }) => {
+  for (const que of ['.glb', '.stl']) {
+    const [dl] = await Promise.all([page.waitForEvent('download'), boton(page, que)]);
+    cierto(dl.suggestedFilename().endsWith(que), `no se descargó el ${que}`);
+  }
+});
+
+prueba('conducir: entrar y salir', async ({ app }) => {
+  const r = await app(async (a) => {
+    await a.startDrive();
+    const dentro = a.drive.active;
+    a.drive.exit();
+    return { dentro, fuera: !a.drive.active };
+  });
+  cierto(r.dentro && r.fuera, 'el modo conducir no entra o no sale');
+});
+
+prueba('galería: publicar, votar, reto e imagen en revisión', async ({ app }) => {
+  const r = await app(async (a) => {
+    const api = (ruta, o) => fetch(`api/${ruta}`, o).then((x) => x.json());
+    const foto = a.viewport.canvas.toDataURL('image/jpeg', 0.5);
+    const diseno = a.modules.serialize(a);
+    diseno.ajustes.pegatinas = [];
+    const pub = (extra) => api('galeria', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre: 'Gatito', autor: 'Pruebas', diseno, foto, ...extra }) });
+    const c = await pub({ reto: true });
+    const voto = await api(`galeria/${c.id}/voto`, { method: 'POST' });
+    const reto = await api('reto');
+    const delReto = await api(`galeria?reto=${reto.semana}`);
+    diseno.ajustes.pegatinas = [{ tipo: 'imagen', img: 'data:image/png;base64,AAAA', asp: 1 }];
+    const conImagen = await pub({});
+    const lista = await api('galeria');
+    return { id: !!c.id, votos: voto.votos, tema: !!reto.tema, participantes: reto.participantes, enReto: delReto.coches.length, revision: conImagen.revision, visibles: lista.coches.map((x) => x.id).includes(conImagen.id) };
+  });
+  cierto(r.id, 'no se publicó');
+  igual(r.votos, 1, 'votos');
+  cierto(r.tema, 'el reto no tiene tema');
+  igual([r.participantes, r.enReto], [1, 1], 'participantes del reto');
+  igual(r.revision, 'imagen', 'la imagen propia no pasó a revisión');
+  igual(r.visibles, false, 'un coche con imagen sin revisar se ve en la lista');
+});
+
+// ---- Arranque ----
+
+const esperarApp = (page) => page.waitForFunction(() => window.cookyecat?.car && window.cookyecat.modules, null, { timeout: 30000 });
+
+/** Pulsa un botón del panel por su texto. */
+const boton = (page, texto) => page.evaluate((t) => {
+  const b = [...document.querySelectorAll('.lil-gui button')].find((x) => x.textContent.includes(t));
+  if (!b) throw new Error(`No hay botón «${t}»`);
+  b.click();
+}, texto);
+
+function lanzar(cmd, args, env = {}) {
+  const p = spawn(cmd, args, { cwd: RAIZ, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  let salida = '';
+  p.stdout.on('data', (d) => { salida += d; });
+  p.stderr.on('data', (d) => { salida += d; });
+  p.salida = () => salida;
+  return p;
+}
+
+async function esperarPuerto(url, ms = 20000) {
+  const fin = Date.now() + ms;
+  while (Date.now() < fin) {
+    try { await fetch(url); return; } catch { await new Promise((r) => setTimeout(r, 200)); }
+  }
+  throw new Error(`No responde ${url}`);
+}
+
+async function navegador() {
+  const { chromium } = await import('playwright');
+  const args = ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+  const rutas = [process.env.CHROME_PATH, undefined, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/opt/pw-browsers/chromium'];
+  let ultimo;
+  for (const executablePath of rutas) {
+    if (executablePath === null) continue;
+    if (executablePath && !fs.existsSync(executablePath)) continue;
+    try { return await chromium.launch({ executablePath, args }); } catch (e) { ultimo = e; }
+  }
+  throw new Error(`No hay navegador para las pruebas. Instálalo con: npx playwright install --with-deps chromium\n${ultimo?.message ?? ''}`);
+}
+
+const datos = fs.mkdtempSync(path.join(os.tmpdir(), 'cookyecat-pruebas-'));
+const procesos = [
+  lanzar(process.execPath, ['server/galeria.mjs'], { GALERIA_PUERTO: PUERTO_GALERIA, GALERIA_DATOS: datos, GALERIA_CLAVE: 'pruebas' }),
+  lanzar(process.execPath, [path.join(RAIZ, 'node_modules/vite/bin/vite.js'), 'preview', '--port', PUERTO_APP, '--strictPort'], { GALERIA_PUERTO: PUERTO_GALERIA }),
+];
+const cerrar = () => { for (const p of procesos) p.kill(); fs.rmSync(datos, { recursive: true, force: true }); };
+process.on('exit', cerrar);
+
+let fallos = 0;
+try {
+  await esperarPuerto(`http://127.0.0.1:${PUERTO_GALERIA}/api/semana`);
+  await esperarPuerto(`http://127.0.0.1:${PUERTO_APP}/`);
+  const browser = await navegador();
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true });
+  await ctx.addInitScript(() => localStorage.setItem('cookyecatcars:tutorialModular', '1'));
+  const page = await ctx.newPage();
+  let errores = [];
+  page.on('pageerror', (e) => errores.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); });
+  await page.goto(`http://127.0.0.1:${PUERTO_APP}/`);
+  await esperarApp(page);
+  const app = (fn) => page.evaluate(`(${fn})(window.cookyecat)`);
+  for (const t of pruebas) {
+    if (filtro && !t.nombre.toLowerCase().includes(filtro)) continue;
+    errores = [];
+    const t0 = Date.now();
+    try {
+      await t.fn({ page, app, errores: () => errores.slice() });
+      console.log(`  ✓ ${t.nombre} (${Date.now() - t0} ms)`);
+    } catch (e) {
+      fallos++;
+      console.log(`  ✗ ${t.nombre}\n      ${e.message.split('\n')[0]}`);
+    }
+  }
+  await browser.close();
+} catch (e) {
+  fallos++;
+  console.log(`✗ No se pudieron hacer las pruebas: ${e.message}`);
+  for (const p of procesos) if (p.salida()) console.log(p.salida().slice(-800));
+}
+console.log(fallos ? `\n${fallos} ${fallos === 1 ? 'prueba falló' : 'pruebas fallaron'}` : '\nTodo bien ✓');
+cerrar();
+process.exit(fallos ? 1 : 0);

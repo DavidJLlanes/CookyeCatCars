@@ -37,9 +37,9 @@ export class Toolbar {
       } },
       { id: 'compare', icon: '◐', label: 'Comparar con la de serie (mantén pulsado o tecla B)', hold: (on) => app.compare(on) },
       { id: 'random', icon: '🎲', label: 'Diseño al azar para esta base (R)', action: () => randomCar() },
-      { id: 'drive', icon: '🏁', label: 'Conducir (C)', action: () => app.drive.enter() },
+      { id: 'drive', icon: '🏁', label: 'Conducir (C)', action: () => app.startDrive() },
       { id: 'shot', icon: '📷', label: 'Foto (opciones en Fotos)', action: () => photo(app) },
-      { id: 'gallery', icon: '🌍', label: 'Galería online', action: () => app.gallery.open() },
+      { id: 'gallery', icon: '🌍', label: 'Galería online', action: () => app.openGallery() },
       { id: 'help', icon: '?', label: 'Ayuda y atajos', action: onHelp },
     ].filter(Boolean);
 
@@ -62,14 +62,15 @@ export class Toolbar {
 
     window.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select')) return;
-      if (app.drive?.active || app.gallery?.isOpen) return;
+      if (app.drive?.active || app.gallery?.isOpen || app.garage?.active) return;
       const n = Number(e.key);
       if (n >= 1 && n <= viewKeys.length) app.viewport.setView(viewKeys[n - 1]);
       const k = e.key.toLowerCase();
       if (k === 'p') togglePoints();
       if (k === 'r') randomCar();
       if (k === 'h') { app.historyStrip.toggle(); sync(); }
-      if (k === 'c') app.drive.enter();
+      if (k === 'c') app.startDrive();
+      if (k === 'g') app.openGarage();
       if (k === 'b' && !e.repeat) app.compare(true);
     });
     window.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'b') app.compare(false); });

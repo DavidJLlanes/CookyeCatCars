@@ -197,3 +197,24 @@ body.driving .history-strip { display: none !important; }
 .gallery-stats { border-collapse: collapse; margin-bottom: 8px; font-size: 13px; }
 .gallery-stats th, .gallery-stats td { padding: 4px 10px; border-bottom: 1px solid #2c3036; text-align: right; }
 .gallery-stats th:first-child, .gallery-stats td:first-child { text-align: left; }
+
+/* Reto de la semana (galería) */
+.gallery-publish { flex-wrap: wrap; align-items: center; }
+.gallery-join { color: #c9ccd1; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.gallery-reto { background: linear-gradient(135deg, #2c2238, #23303a); border-radius: 10px; padding: 4px 12px 8px; margin-top: 10px; }
+.gallery-reto h3 { margin: 8px 0 4px !important; }
+.gallery-reto p { margin: 4px 0; color: #c9ccd1; font-size: 13px; }
+.gallery-reto .win { color: #ffd27a; }
+.gallery-reto button.link { color: #ffb366; text-decoration: underline; font-size: 13px; }
+.gallery.admin .gallery-reto { display: none; }
+
+/* Garaje 3D */
+.garage-ui { display: none; position: fixed; inset: auto 0 0 0; z-index: 1500; pointer-events: none; }
+body.in-garage .garage-ui { display: block; }
+body.in-garage .lil-gui, body.in-garage .toolbar, body.in-garage #info, body.in-garage .history-strip { display: none !important; }
+.garage-ui header { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; pointer-events: auto; }
+.garage-ui header b { background: rgba(20, 22, 26, 0.82); color: #fff; padding: 8px 14px; border-radius: 10px; }
+.garage-ui button { background: rgba(20, 22, 26, 0.82); color: #fff; border: 0; border-radius: 10px; padding: 8px 12px; font: inherit; cursor: pointer; }
+.garage-ui button:hover { background: #ff7a00; }
+.garage-cars { display: flex; gap: 6px; overflow-x: auto; padding: 12px; pointer-events: auto; }
+.garage-cars button { white-space: nowrap; flex: 0 0 auto; }

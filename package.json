@@ -8,13 +8,15 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "galeria": "node server/galeria.mjs"
+    "galeria": "node server/galeria.mjs",
+    "test": "vite build && node tests/run.mjs"
   },
   "dependencies": {
     "lil-gui": "^0.21.0",
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "playwright": "^1.63.0",
     "vite": "^8.4.2"
   }
 }

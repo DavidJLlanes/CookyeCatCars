@@ -49,6 +49,12 @@ export function at(obj, x, z, giro = 0, escala = 1) {
   return obj;
 }
 
+/** Coloca el objeto en (x, y, z). */
+export function pos(obj, x, y, z) {
+  obj.position.set(x, y, z);
+  return obj;
+}
+
 export function group(...children) {
   const g = new THREE.Group();
   g.add(...children);
@@ -211,11 +217,81 @@ export const tires = (n = 3) => {
   return g;
 };
 
-export const flag = (colores = ['#d21f26', '#f4f4f0']) => group(
-  cyl(0.04, 0.04, 4, 5, mat('#cfd3da', { metalness: 0.6, roughness: 0.3 }), [0, 2, 0]),
-  box(1.2, 0.7, 0.03, mat(colores[0]), [0.62, 3.55, 0]),
-  box(1.2, 0.2, 0.035, mat(colores[1]), [0.62, 3.55, 0]),
-);
+export const flag = (colores = ['#d21f26', '#f4f4f0']) => {
+  const tela = group(box(1.2, 0.7, 0.03, mat(colores[0]), [0.62, 0, 0]), box(1.2, 0.2, 0.035, mat(colores[1]), [0.62, 0, 0]));
+  tela.position.y = 3.55;
+  const fase = Math.random() * 6;
+  return group(
+    cyl(0.04, 0.04, 4, 5, mat('#cfd3da', { metalness: 0.6, roughness: 0.3 }), [0, 2, 0]),
+    anima(tela, (o, t) => { o.rotation.y = Math.sin(t * 2.2 + fase) * 0.35; }), // ondea
+  );
+};
+
+// ---- Vida: piezas que se mueven ----
+// anima(obj, fn) marca un objeto como animado: fn(obj, t, dt) se llama en
+// cada fotograma (t y dt en segundos). Los objetos animados no se unen con
+// el resto, así que conviene que sean pocos.
+
+export function anima(obj, fn) {
+  obj.userData.anima = fn;
+  return obj;
+}
+
+/** Nube low-poly. */
+export const cloud = (r, color = '#ffffff') => {
+  const m = mat(color, { roughness: 1 });
+  const g = new THREE.Group();
+  const n = 3 + Math.floor(r() * 3);
+  for (let k = 0; k < n; k++) g.add(ball(r.range(1, 1.9), m, [k * 1.5 - n * 0.75, r.range(-0.2, 0.5), r.range(-0.5, 0.5)]));
+  g.scale.y = 0.6;
+  return g;
+};
+
+/** Nubes que dan la vuelta despacio alrededor del coche. */
+export function clouds(r, { n = 8, altura = [14, 22], radio = [22, 42], color = '#ffffff', velocidad = 0.012 } = {}) {
+  const g = new THREE.Group();
+  for (let i = 0; i < n; i++) {
+    const a = r() * Math.PI * 2, d = r.range(...radio);
+    g.add(at(cloud(r, color), Math.cos(a) * d, Math.sin(a) * d, r() * Math.PI, r.range(0.8, 1.4)));
+    g.children[i].position.y = r.range(...altura);
+  }
+  return anima(g, (o, t, dt) => { o.rotation.y += dt * velocidad; });
+}
+
+/** Copos de nieve cayendo (una sola malla de puntos). */
+export function snow(r, { n = 700, radio = 26, alto = 16 } = {}) {
+  const pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * radio;
+    pos.set([Math.cos(a) * d, r() * alto, Math.sin(a) * d], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: '#ffffff', size: 0.09, transparent: true, opacity: 0.9 }));
+  return anima(pts, (o, t, dt) => {
+    const p = o.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      let y = p.getY(i) - dt * 1.1;
+      if (y < 0) y += alto;
+      p.setY(i, y);
+      p.setX(i, p.getX(i) + Math.sin(t + i) * dt * 0.15);
+    }
+    p.needsUpdate = true;
+  });
+}
+
+/** Molino de viento con aspas que giran. */
+export const windmill = (color = '#f4f4f0') => {
+  const aspas = new THREE.Group();
+  for (let k = 0; k < 4; k++) aspas.add(box(0.35, 3.2, 0.05, mat('#d9cbb8'), [0, 1.6, 0], [0, 0, 0]));
+  aspas.children.forEach((b, k) => { b.position.set(Math.sin((k * Math.PI) / 2) * 1.6, Math.cos((k * Math.PI) / 2) * 1.6, 0); b.rotation.z = (-k * Math.PI) / 2; });
+  aspas.position.set(0, 6.2, 0.95);
+  return group(
+    cyl(0.7, 1.3, 6.4, 6, mat(color), [0, 3.2, 0]),
+    cone(1.1, 1.4, 6, mat('#b8342c'), [0, 7.1, 0]),
+    anima(aspas, (o, t, dt) => { o.rotation.z += dt * 0.8; }),
+  );
+};
 
 /** Cielo: degradado vertical (arriba → horizonte) como fondo. */
 export function sky([arriba, horizonte], estrellas = false) {

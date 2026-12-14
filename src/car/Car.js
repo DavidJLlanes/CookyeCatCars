@@ -4,6 +4,7 @@ import { SLOTS, STOCK_PARTS } from '../parts/index.js';
 import { shape } from '../parts/util.js';
 import { buildWheel } from './wheels.js';
 import { mergeByMaterial } from './merge.js';
+import { followLeftSide } from './asym.js';
 import { buildStickers } from './stickers.js';
 
 // Coche modular: bloques low-poly, sus detalles encajados en caras, ruedas y
@@ -158,7 +159,26 @@ export class ModularCar {
       w.position.set(s * x, radio, zz);
       this.wheelGroup.add(w);
     }
+    this.applyStance();
     if (this.active?.portaRueda) this.update(); // la de repuesto usa la misma llanta
+  }
+
+  /**
+   * Postura para las fotos: ruedas delanteras giradas (design.giroRuedas, en
+   * grados) y carrocería inclinada (design.inclinacion, en grados; positivo
+   * = morro arriba). No cambia la forma ni las piezas.
+   */
+  setStance(giroRuedas = 0, inclinacion = 0) {
+    Object.assign(this.design, { giroRuedas, inclinacion });
+    this.applyStance();
+  }
+
+  applyStance() {
+    const z = this.base.ruedas.z;
+    const medio = (Math.max(...z) + Math.min(...z)) / 2;
+    const giro = THREE.MathUtils.degToRad(this.design.giroRuedas ?? 0);
+    for (const w of this.wheelGroup.children) w.rotation.y = w.position.z > medio ? giro : 0;
+    this.body.rotation.x = -THREE.MathUtils.degToRad(this.design.inclinacion ?? 0);
   }
 
   /** Altura de la carrocería sobre las ruedas (m): positiva = elevada. */
@@ -175,7 +195,7 @@ export class ModularCar {
     if (!this.active) return;
     const s = shape(this);
     for (const [slot, v] of Object.entries(this.active)) {
-      const obj = this.placePart(slot, this.paintPart(slot, mergeByMaterial(SLOTS[slot].variantes[v].construir(s, this.materials, this))));
+      const obj = this.placePart(slot, this.paintPart(slot, followLeftSide(this, mergeByMaterial(SLOTS[slot].variantes[v].construir(s, this.materials, this)))));
       obj.traverse((o) => { if (o.isMesh && !o.userData.sinSombra) o.castShadow = true; });
       obj.userData.ranura = slot;
       this.partsGroup.add(obj);
