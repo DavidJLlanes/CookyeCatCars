@@ -1,6 +1,7 @@
 import { paragolpesDelantero, luces } from './frontal.js';
 import { paragolpesTrasero, escape, portaRueda } from './trasera.js';
 import { aleron, capo, techo, laterales, retrovisores, snorkel } from './carroceria.js';
+import { vinilos, antena, faldillas, caja, accesorioTrasero } from './extras.js';
 
 // Catálogo de piezas, ordenado por ranuras. Cada ranura admite una sola
 // pieza: al elegir otra, sustituye a la anterior (y a la de serie).
@@ -10,6 +11,7 @@ import { aleron, capo, techo, laterales, retrovisores, snorkel } from './carroce
 //     nombre, orden,                       cómo y dónde sale en el panel
 //     reemplaza: ['idBloque'],             bloques de serie que se ocultan
 //                                          cuando hay una pieza puesta
+//     disponible: (coche) → bool,          opcional: solo en algunas bases
 //     variantes: {
 //       id: { nombre, construir(forma, materiales, coche) → Object3D },
 //     },
@@ -21,7 +23,7 @@ import { aleron, capo, techo, laterales, retrovisores, snorkel } from './carroce
 // nueva: créala en el archivo que toque y añádela aquí.
 
 export const SLOTS = Object.fromEntries(
-  Object.entries({ paragolpesDelantero, paragolpesTrasero, escape, aleron, techo, capo, laterales, luces, snorkel, portaRueda, retrovisores })
+  Object.entries({ paragolpesDelantero, paragolpesTrasero, escape, aleron, techo, capo, laterales, luces, snorkel, portaRueda, retrovisores, vinilos, antena, faldillas, caja, accesorioTrasero })
     .sort((a, b) => a[1].orden - b[1].orden),
 );
 

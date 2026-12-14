@@ -30,6 +30,7 @@ export const DEFAULT_DESIGN = {
   techoBicolor: false,
   colorTecho: '#f4f4f0',
   colorDetalles: '#2b2e35',
+  colorVinilo: '#f4f4f0',
   colorLlantas: '#e9ebef',
   lunas: 'oscuro',
   llantas: BASES[DEFAULT_BASE].llantas ?? 'disco',

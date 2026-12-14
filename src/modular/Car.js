@@ -119,7 +119,10 @@ export class ModularCar {
   effectiveParts() {
     const out = { ...this.stockParts };
     for (const [slot, v] of Object.entries(this.overrides ?? {})) out[slot] = v;
-    for (const [slot, v] of Object.entries(out)) if (!v || !SLOTS[slot]?.variantes[v]) delete out[slot];
+    for (const [slot, v] of Object.entries(out)) {
+      const def = SLOTS[slot];
+      if (!v || !def?.variantes[v] || (def.disponible && !def.disponible(this))) delete out[slot];
+    }
     return out;
   }
 

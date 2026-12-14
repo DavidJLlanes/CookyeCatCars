@@ -84,6 +84,7 @@ export class Panel {
     f.add(proxy, 'techoBicolor').name('Techo bicolor').onChange(() => this.look());
     f.addColor(proxy, 'colorTecho').name('Color del techo').onChange(() => this.look());
     f.addColor(proxy, 'colorDetalles').name('Plásticos').onChange(() => this.look());
+    f.addColor(proxy, 'colorVinilo').name('Vinilos').onChange(() => this.look());
     f.add(proxy, 'lunas', options(LUNAS)).name('Lunas').onChange(() => this.look());
     f.close();
   }
@@ -102,6 +103,7 @@ export class Panel {
     const replaces = (slot) => SLOTS[slot].reemplaza?.length;
     const state = {};
     for (const [slot, def] of Object.entries(SLOTS)) {
+      if (def.disponible && !def.disponible(app.car)) continue;
       const hasStock = stock[slot] || replaces(slot);
       const opts = hasStock ? { 'De serie': 'serie', 'Ninguno': 'ninguna' } : { 'Ninguno': 'serie' };
       for (const [k, v] of Object.entries(def.variantes)) if (k !== stock[slot]) opts[v.nombre] = k;

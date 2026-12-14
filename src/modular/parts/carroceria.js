@@ -28,6 +28,17 @@ export const aleron = {
         return g;
       },
     },
+    pato: {
+      nombre: 'Cola de pato',
+      construir: (s, m) => {
+        const c = s.cola, p = s.body[s.body.length - 2];
+        const a = new THREE.Vector3().lerpVectors(p[4], c[4], 0.7);
+        const g = new THREE.Group();
+        g.add(box(c[3].x * 2.1, 0.06, 0.36, m.pintura, [0, a.y + 0.07, c[4].z + 0.06], [0.42, 0, 0]));
+        g.add(box(c[3].x * 2.1, 0.03, 0.06, m.plastico, [0, a.y + 0.15, c[4].z - 0.08]));
+        return g;
+      },
+    },
     techo: {
       nombre: 'En el techo',
       construir: (s, m) => {
@@ -50,6 +61,18 @@ export const capo = {
         const g = new THREE.Group();
         g.add(box(0.42, 0.09, 0.5, m.pintura, [0, y, z]));
         g.add(box(0.32, 0.055, 0.02, m.rejilla, [0, y + 0.005, z + 0.25]));
+        return g;
+      },
+    },
+    bulto: {
+      nombre: 'Capó abultado',
+      construir: (s, m) => {
+        const a = s.lerp(s.body, 0, 1, 4, 0.3), b = s.cab[0][0];
+        const L = a.z - b.z, z = (a.z + b.z) / 2, y = (a.y + b.y) / 2;
+        const ang = Math.atan2(b.y - a.y, L);
+        const g = new THREE.Group();
+        g.add(box(0.5, 0.07, L * 0.9, m.pintura, [0, y + 0.03, z], [ang, 0, 0]));
+        g.add(box(0.36, 0.06, L * 0.7, m.pintura, [0, y + 0.07, z - L * 0.06], [ang, 0, 0]));
         return g;
       },
     },
@@ -93,6 +116,33 @@ export const techo = {
         g.add(box(W, 0.18, L, m.plastico, [0, y + 0.14, z]));
         g.add(box(W * 0.86, 0.06, L * 0.9, m.plastico, [0, y + 0.25, z]));
         g.add(box(W * 0.6, 0.02, 0.02, m.cromo, [0, y + 0.16, z + L / 2 + 0.005]));
+        return g;
+      },
+    },
+    solar: {
+      nombre: 'Techo solar',
+      construir: (s, m) => {
+        const p1 = s.cab[1][2], p2 = s.cab[2][2];
+        const y = Math.max(p1.y, p2.y), z = p1.z + (p2.z - p1.z) * 0.32;
+        const W = Math.min(p1.x, p2.x) * 1.1, L = Math.min(0.7, Math.abs(p1.z - p2.z) * 0.45);
+        const g = new THREE.Group();
+        g.add(box(W + 0.05, 0.012, L + 0.05, m.plastico, [0, y + 0.004, z]));
+        g.add(box(W, 0.02, L, m.cristal, [0, y + 0.01, z]));
+        return g;
+      },
+    },
+    tienda: {
+      nombre: 'Tienda de techo',
+      construir: (s, m) => {
+        const p1 = s.cab[1][2], p2 = s.cab[2][2];
+        const L = Math.abs(p1.z - p2.z) * 0.8, W = Math.min(p1.x, p2.x) * 1.9;
+        const y = Math.max(p1.y, p2.y), z = (p1.z + p2.z) / 2;
+        const g = new THREE.Group();
+        g.add(pair((sx) => box(0.05, 0.05, L * 0.9, m.plastico, [sx * W * 0.4, y + 0.03, z])));
+        g.add(box(W, 0.06, L, m.plastico, [0, y + 0.08, z]));
+        g.add(box(W * 0.96, 0.14, L * 0.96, m.tela, [0, y + 0.18, z]));
+        g.add(box(W, 0.05, L, m.plastico, [0, y + 0.27, z]));
+        g.add(tube([-W * 0.4, y + 0.05, z + L / 2], [-W * 0.4, y - 0.5, z + L / 2 + 0.25], 0.012, m.metal, 4));
         return g;
       },
     },

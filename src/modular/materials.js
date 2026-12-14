@@ -33,6 +33,8 @@ export function createMaterials() {
     neumatico: std('#1b1c20', { roughness: 0.92 }),
     llanta: std('#e9ebef', { roughness: 0.35, metalness: 0.2 }),
     cromo: std('#cfd3da', { roughness: 0.25, metalness: 0.8 }),
+    franja: std('#f4f4f0', { roughness: 0.38 }), // vinilos
+    tela: std('#3c4a3a', { roughness: 0.95 }), // lonas y tiendas
   };
 }
 
@@ -46,6 +48,8 @@ export function applyDesign(m, d) {
   m.pintura.color.set(d.color);
   m.techo.color.set(d.techoBicolor ? d.colorTecho : d.color);
   m.plastico.color.set(d.colorDetalles);
+  m.franja.color.set(d.colorVinilo ?? '#f4f4f0');
+  m.franja.roughness = a.roughness;
   m.llanta.color.set(d.colorLlantas);
   m.cristal.color.set((LUNAS[d.lunas] ?? LUNAS.oscuro).color);
   for (const mat of Object.values(m)) {

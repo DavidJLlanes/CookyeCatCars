@@ -163,6 +163,13 @@ disponible en `clasico.html` (`src/main.js`).
   `reemplaza`, oculta el bloque de serie (paragolpes). Las piezas se
   construyen sobre los vértices actuales (`util.js → shape`), así que siguen
   la deformación. Nueva pieza: una variante más en su ranura.
+  Ranuras: paragolpes delantero y trasero, escape, alerón, techo, capó,
+  laterales, faldillas, vinilos, luces extra, caja de carga (solo pickup,
+  con `disponible`), accesorio trasero, snorkel, rueda de repuesto,
+  retrovisores y antena.
+- Detalles de serie (`generator.js`): juntas de puertas, tiradores,
+  intermitentes, antiniebla, tomas y catadióptricos, colocados según las
+  ventanas de cada base.
 - `wheels.js`: llantas y neumáticos (`LLANTAS`, `NEUMATICOS`).
 - `materials.js`: materiales, acabados y lunas.
 - `editor/`: puntos arrastrables con simetría y límites (`Handles.js`,

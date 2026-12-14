@@ -69,3 +69,37 @@ export function shape(car) {
     ruedas: w,
   };
 }
+
+/** Caja alargada de a a b (ancho en X local, alto en Y local). */
+export function segBox(a, b, ancho, alto, mat) {
+  const A = new V3(...a), B = new V3(...b);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(ancho, alto, A.distanceTo(B) + 0.004), mat);
+  m.position.copy(A).add(B).multiplyScalar(0.5);
+  m.lookAt(B.x, B.y, B.z);
+  return m;
+}
+
+/**
+ * Altura de la parte de arriba del coche en el plano central a la altura z
+ * (carrocería o cabina, lo que esté más alto) y si ahí hay cristal.
+ */
+export function topAt(car, z) {
+  const ring = (verts, k) => verts.map((r) => [r[k].z, r[k].y]);
+  const interp = (pts, z) => {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [z0, y0] = pts[i], [z1, y1] = pts[i + 1];
+      if (z <= z0 && z >= z1) return { y: y0 + ((z0 - z) / (z0 - z1 || 1)) * (y1 - y0), i };
+    }
+    return null;
+  };
+  const body = interp(ring(car.byId.carroceria.verts, 4), z);
+  const cabV = car.byId.cabina.verts;
+  const cab = interp(ring(cabV, 2), z);
+  let y = body?.y ?? 0, vidrio = false;
+  if (cab && cab.y > y) {
+    y = cab.y;
+    const luneta = car.byId.cabina.def.detalles?.some((d) => d.cara?.[0] === 2 && d.cara?.[1] === 2);
+    vidrio = cab.i === 0 || (cab.i === 2 && luneta);
+  }
+  return { y, vidrio };
+}

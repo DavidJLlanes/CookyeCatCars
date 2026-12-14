@@ -73,7 +73,56 @@ function bodyLights(luces = {}) {
     tapa('delante', 'rejilla', 'rejilla', 0.02, false),
     tapa('detras', 'piloto', 'piloto', 0.03, true),
     tapa('detras', 'matricula', 'matricula', 0.01, false),
+    { tapa: 'delante', esquinas: [1, 3], u: [L.faro.u[0], L.faro.u[1] * 0.6], v: [L.faro.v[0] - 0.22, L.faro.v[0] - 0.06], material: 'intermitente', sale: 0.025, espejo: true },
+    { tapa: 'detras', esquinas: [1, 3], u: [L.piloto.u[0], L.piloto.u[1]], v: [L.piloto.v[0] - 0.2, L.piloto.v[0] - 0.05], material: 'faro', sale: 0.02, espejo: true },
   ];
+}
+
+/** Anillo e interpolación (v) de la carrocería donde cae la coordenada z. */
+function faceAt(zs, z) {
+  for (let i = 0; i < zs.length - 1; i++) {
+    if (z <= zs[i] && z >= zs[i + 1]) return { i, v: (zs[i] - z) / (zs[i] - zs[i + 1]), len: zs[i] - zs[i + 1] };
+  }
+  return null;
+}
+
+/**
+ * Puertas (juntas finas), tiradores e intermitentes laterales sobre los
+ * lados de la carrocería. Las puertas se colocan según las ventanas.
+ */
+function bodySides(base) {
+  const zs = base.carroceria.map((a) => a[0]);
+  const cab = base.cabina;
+  const div = base.ventanas ?? 2;
+  const z1 = cab[1][0], z2 = cab[2][0];
+  const juntas = [cab[0][0] - 0.02];
+  if (div === 1) juntas.push(z1 + (z2 - z1) * 0.8);
+  else for (let k = 1; k <= Math.min(div, 2); k++) juntas.push(z1 + ((z2 - z1) * k) / div);
+  const out = [];
+  const strip = (z, j, u) => {
+    const f = faceAt(zs, z);
+    if (!f) return;
+    const dv = 0.007 / f.len;
+    out.push({ cara: [f.i, j], u, v: [Math.max(0, f.v - dv), Math.min(1, f.v + dv)], material: 'rejilla', sale: 0.004, espejo: true });
+  };
+  for (const z of juntas) {
+    strip(z, 1, [0.12, 1]);
+    strip(z, 2, [0, 0.9]);
+  }
+  // Tirador detrás de cada junta delantera de puerta.
+  for (const z of juntas.slice(0, -1)) {
+    const f = faceAt(zs, z - 0.12);
+    if (!f) continue;
+    const dv = 0.07 / f.len;
+    out.push({ cara: [f.i, 2], u: [0.5, 0.64], v: [Math.max(0, f.v - dv), Math.min(1, f.v + dv)], material: 'plastico', sale: 0.012, espejo: true });
+  }
+  // Intermitente lateral, detrás de la rueda delantera.
+  const fi = faceAt(zs, base.ruedas.z[0] - base.ruedas.radio * 1.7);
+  if (fi) {
+    const dv = 0.035 / fi.len;
+    out.push({ cara: [fi.i, 2], u: [0.12, 0.26], v: [fi.v - dv, fi.v + dv], material: 'intermitente', sale: 0.008, espejo: true });
+  }
+  return out;
 }
 
 /** Aleta sobre una rueda (bloque en pareja: se copia al otro lado). */
@@ -86,8 +135,18 @@ function fender(id, zc, r, x0, x1, top, material) {
 }
 
 function bumper(id, z0, z1, y0, y1, w, material, exterior) {
+  const tapa = exterior === 0 ? 'delante' : 'detras';
+  const detalles = exterior === 0
+    ? [
+      { tapa, esquinas: [1, 3], u: [0.3, 0.7], v: [0.18, 0.62], material: 'rejilla', sale: 0.012 },
+      { tapa, esquinas: [1, 3], u: [0.05, 0.16], v: [0.3, 0.6], material: 'faro', sale: 0.015, espejo: true },
+    ]
+    : [
+      { tapa, esquinas: [1, 3], u: [0.04, 0.13], v: [0.35, 0.62], material: 'piloto', sale: 0.012, espejo: true },
+      { tapa, esquinas: [1, 3], u: [0.32, 0.68], v: [0.12, 0.3], material: 'rejilla', sale: 0.01 },
+    ];
   return {
-    id, material, limite: 0.25, editables: { anillos: [exterior], puntos: [2, 3, 4] },
+    id, material, limite: 0.25, editables: { anillos: [exterior], puntos: [2, 3, 4] }, detalles,
     anillos: [z0, z1].map((z) => ({ z, puntos: [[0, y0], [w, y0], [w + 0.02, y1 - 0.03], [w - 0.06, y1], [0, y1]] })),
   };
 }
@@ -125,7 +184,7 @@ export function buildBlocks(base) {
   blocks.push({
     id: 'carroceria', material: 'pintura', limite: 0.4,
     anillos: base.carroceria.map(([z, suelo, alto, ancho]) => ({ z, puntos: bodySection(suelo, alto, ancho, f) })),
-    detalles: bodyLights(base.luces),
+    detalles: [...bodyLights(base.luces), ...bodySides(base)],
   });
 
   blocks.push({

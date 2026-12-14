@@ -72,6 +72,22 @@ export const luces = {
         });
       },
     },
+    rally: {
+      nombre: 'Focos de rally',
+      construir: (s, m) => {
+        const f = s.frente;
+        const y = (f[1].y + f[3].y) / 2, z = f[1].z + 0.1, W = f[1].x;
+        const g = new THREE.Group();
+        g.add(box(W * 1.6, 0.03, 0.03, m.metal, [0, y - 0.1, z - 0.03]));
+        for (let i = 0; i < 4; i++) {
+          const x = (i - 1.5) * W * 0.42;
+          g.add(cyl(0.085, 0.07, 0.07, 8, m.plastico, [x, y, z], 'z'));
+          g.add(cyl(0.072, 0.072, 0.02, 8, m.faro, [x, y, z + 0.04], 'z'));
+          g.add(box(0.025, 0.08, 0.025, m.metal, [x, y - 0.06, z - 0.02]));
+        }
+        return g;
+      },
+    },
     barraTecho: {
       nombre: 'Barra de luces en el techo',
       construir: (s, m) => {

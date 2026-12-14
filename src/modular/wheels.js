@@ -53,10 +53,10 @@ export const LLANTAS = {
     crear: (r, w, m) => {
       const g = new THREE.Group();
       g.add(cyl(r * 0.64, r * 0.64, w * 1.02, 6, m.llanta));
-      const cen = cyl(r * 0.5, r * 0.5, w * 1.05, 6, m.rejilla);
+      const cen = cyl(r * 0.5, r * 0.5, w * 1.05, 12, m.rejilla);
       cen.rotation.y = Math.PI / 6;
       g.add(cen);
-      g.add(spokes(r * 0.12, r * 0.6, 6, r * 0.2, w * 0.1, m.llanta, Math.PI / 6).translateX(w * 0.5));
+      g.add(spokes(r * 0.1, r * 0.62, 6, r * 0.16, w * 0.12, m.llanta, Math.PI / 6).translateX(w * 0.58));
       g.add(cyl(r * 0.14, r * 0.2, w * 1.14, 6, m.cromo));
       return g;
     },
@@ -74,6 +74,30 @@ export const LLANTAS = {
         g.add(h);
       }
       g.add(cyl(r * 0.16, r * 0.2, w * 1.18, 6, m.cromo));
+      return g;
+    },
+  },
+  malla: {
+    nombre: 'Malla',
+    crear: (r, w, m) => {
+      const g = new THREE.Group();
+      g.add(cyl(r * 0.68, r * 0.68, w * 1.02, 12, m.llanta));
+      g.add(cyl(r * 0.6, r * 0.6, w * 1.03, 12, m.rejilla));
+      g.add(spokes(r * 0.12, r * 0.62, 10, r * 0.07, w * 0.08, m.llanta).translateX(w * 0.48));
+      g.add(spokes(r * 0.3, r * 0.62, 10, r * 0.05, w * 0.08, m.llanta, Math.PI / 10).translateX(w * 0.49));
+      g.add(cyl(r * 0.16, r * 0.16, w * 1.1, 8, m.cromo));
+      return g;
+    },
+  },
+  turbina: {
+    nombre: 'Turbina',
+    crear: (r, w, m) => {
+      const g = new THREE.Group();
+      g.add(cyl(r * 0.66, r * 0.66, w * 1.04, 12, m.llanta));
+      const blades = spokes(r * 0.2, r * 0.6, 12, r * 0.1, w * 0.08, m.rejilla);
+      blades.children.forEach((b) => { b.rotation.y = 0.5; });
+      g.add(blades.translateX(w * 0.53));
+      g.add(cyl(r * 0.18, r * 0.18, w * 1.12, 8, m.llanta));
       return g;
     },
   },
