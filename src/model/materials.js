@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PAINT_FINISHES, GLASS_TINTS, TRIM_OPTIONS, LIGHT_TINTS } from './paints.js';
 
 // Biblioteca de materiales compartida por la carrocería, las ruedas y las
 // piezas. Cambiar un material aquí lo cambia en todo el coche.
@@ -38,13 +39,16 @@ export function createMaterials() {
     interior: new THREE.MeshStandardMaterial({ color: '#2a2b2e', metalness: 0.6, roughness: 0.5, side: ds }),
     freno: new THREE.MeshStandardMaterial({ color: '#55585e', metalness: 0.9, roughness: 0.4 }),
     pinza: new THREE.MeshStandardMaterial({ color: '#c41a1a', roughness: 0.4 }),
+    techo: null,
     luzAux: new THREE.MeshStandardMaterial({ color: '#fffbe8', emissive: '#fff3c4', emissiveIntensity: 0.8 }),
   };
+
+  m.techo = m.pintura.clone();
 
   return {
     ...m,
     /** Materiales de la carrocería, en el orden de MAT (bodyGenerator.js). */
-    carroceria: [m.pintura, m.cristal, m.faro, m.piloto, m.plastico, m.junta],
+    carroceria: [m.pintura, m.cristal, m.faro, m.piloto, m.plastico, m.junta, m.techo],
     /** Acabados que puede tener una pieza añadida. */
     acabados: {
       carroceria: { nombre: 'Color carrocería', material: m.pintura },
@@ -56,6 +60,32 @@ export function createMaterials() {
     setBodyColor(c) {
       m.pintura.color.set(c);
       m.junta.color.set(c).multiplyScalar(0.4);
+    },
+    /** Aplica todos los ajustes de apariencia del diseño (ver App.DEFAULT_DESIGN). */
+    applyLook(d) {
+      const finish = PAINT_FINISHES[d.pintura] ?? PAINT_FINISHES.metalizado;
+      for (const mat of [m.pintura, m.techo]) {
+        Object.assign(mat, finish.params);
+        mat.needsUpdate = true;
+      }
+      this.setBodyColor(d.color);
+      m.techo.color.set(d.techoBicolor ? d.colorTecho : d.color);
+
+      const g = GLASS_TINTS[d.lunas] ?? GLASS_TINTS.oscuro;
+      m.cristal.color.set(g.color);
+      m.cristal.metalness = g.metalness;
+
+      const t = TRIM_OPTIONS[d.molduras] ?? TRIM_OPTIONS.negroMate;
+      m.plastico.color.set(t.color);
+      m.plastico.roughness = t.roughness;
+      m.plastico.metalness = t.metalness;
+
+      const l = LIGHT_TINTS[d.faros] ?? LIGHT_TINTS.blanco;
+      m.faro.color.set(l.faro);
+      m.faro.emissive.set(l.emisivo);
+
+      m.llanta.color.set(d.colorLlantas);
+      m.pinza.color.set(d.colorPinzas);
     },
   };
 }

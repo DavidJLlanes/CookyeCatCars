@@ -28,8 +28,16 @@ export const DEFAULT_DESIGN = {
   largo: 1,
   ancho: 1,
   alto: 1,
+  pintura: 'metalizado',
+  techoBicolor: false,
+  colorTecho: '#0c0c0e',
+  lunas: 'oscuro',
+  molduras: 'negroMate',
+  faros: 'blanco',
   llantas: 'cincoRadios',
   colorLlantas: '#c9ccd1',
+  colorPinzas: '#c41a1a',
+  entorno: 'estudioClaro',
   verPuntos: true,
   verMalla: false,
 };
@@ -48,7 +56,7 @@ export class App {
     this.loadBase(this.design.base);
     let restored = false;
     try {
-      restored = deserialize(this, loadLocal());
+      restored = deserialize(this, loadLocal(), BASES);
     } catch (err) {
       console.warn('No se pudo recuperar el diseño guardado', err);
       this.loadBase(DEFAULT_DESIGN.base, { keepParts: false });
@@ -89,8 +97,8 @@ export class App {
   }
 
   applyLook() {
-    this.materials.setBodyColor(this.design.color);
-    this.materials.llanta.color.set(this.design.colorLlantas);
+    this.materials.applyLook(this.design);
+    this.viewport.setEnvironment(this.design.entorno);
     this.events.emit('design:changed');
   }
 

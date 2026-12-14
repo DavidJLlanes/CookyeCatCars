@@ -91,7 +91,7 @@ function sampleHalfSection(pts) {
 // ---------------------------------------------------------------------------
 
 // Materiales de la carrocería (índices de los grupos de la geometría).
-export const MAT = { carroceria: 0, cristal: 1, faro: 2, piloto: 3, plastico: 4, junta: 5 };
+export const MAT = { carroceria: 0, cristal: 1, faro: 2, piloto: 3, plastico: 4, junta: 5, techo: 6 };
 
 /**
  * Genera la carrocería de una base.
@@ -190,6 +190,10 @@ export function buildCar(base, { rings = 230 } = {}) {
           cat = MAT.junta;
           x -= 0.003;
         }
+        if (cat === MAT.carroceria && base.lona && t > base.lona[0] && t < base.lona[1] && (zona === 'ventanilla' || zona === 'techo')) {
+          cat = MAT.plastico; // lona de la caja de carga
+        }
+        if (cat === MAT.carroceria && zona === 'techo' && sec.gh > ghMax * 0.6) cat = MAT.techo;
       }
 
       const o = (i * RING + k) * 3;
@@ -217,7 +221,7 @@ export function buildCar(base, { rings = 230 } = {}) {
 
   // Triángulos agrupados por material. El material de cada cuadrilátero es el
   // del vértice con menor índice de media sección, así ambos lados coinciden.
-  const byMat = Array.from({ length: 6 }, () => []);
+  const byMat = Array.from({ length: Object.keys(MAT).length }, () => []);
   const halfIdx = (r) => (r <= HALF ? r : RING - r);
   for (let i = 0; i < rings - 1; i++) {
     for (let r = 0; r < RING; r++) {

@@ -20,9 +20,15 @@
 // - aletas: cuánto sobresalen las aletas sobre las ruedas (opcional).
 // - puertas: 2 o 4 (por defecto 4), para las juntas laterales.
 // - radioPlanta: radio de las esquinas de morro y zaga vistas desde arriba.
+// - lona: [t0, t1] opcional, tramo de caja de carga cubierto (pickups).
 
 import berlina from './berlina.js';
 import deportivo from './deportivo.js';
 import suv from './suv.js';
+import compacto from './compacto.js';
+import familiar from './familiar.js';
+import coupe from './coupe.js';
+import monovolumen from './monovolumen.js';
+import pickup from './pickup.js';
 
-export const BASES = Object.fromEntries([berlina, deportivo, suv].map((b) => [b.id, b]));
+export const BASES = Object.fromEntries([compacto, berlina, familiar, coupe, deportivo, monovolumen, suv, pickup].map((b) => [b.id, b]));

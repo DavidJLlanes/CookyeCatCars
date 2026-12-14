@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { ENVIRONMENTS } from './environments.js';
 
 // Escena 3D: renderizador, cámara, luces, suelo y bucle de dibujo.
 
@@ -35,18 +36,15 @@ export class Viewport {
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.02;
-    Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 });
+    Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, far: 40 });
     scene.add(sun);
 
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.25 }));
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
-    this.grid = new THREE.GridHelper(20, 40, '#b8bec7', '#d3d8de');
-    this.grid.position.y = 0.001;
-    scene.add(this.grid);
-
-    Object.assign(this, { renderer, scene, camera, orbit, sun });
+    Object.assign(this, { renderer, scene, camera, orbit, sun, ground });
+    this.setEnvironment('estudioClaro');
     this.beforeRender = new Set();
 
     window.addEventListener('resize', () => {
@@ -54,6 +52,29 @@ export class Viewport {
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
+  }
+
+  /** Cambia el entorno de luz (ver environments.js). */
+  setEnvironment(key) {
+    const e = ENVIRONMENTS[key] ?? ENVIRONMENTS.estudioClaro;
+    if (this.envKey === key) return;
+    this.envKey = key;
+    this.scene.background = new THREE.Color(e.fondo);
+    this.scene.environmentIntensity = e.entorno;
+    this.renderer.toneMappingExposure = e.exposicion;
+    this.sun.color.set(e.luz.color);
+    this.sun.intensity = e.luz.intensidad;
+    this.sun.position.set(...e.luz.posicion);
+    this.ground.material.opacity = e.sombra;
+    const visible = this.grid?.visible ?? true;
+    if (this.grid) {
+      this.scene.remove(this.grid);
+      this.grid.dispose();
+    }
+    this.grid = new THREE.GridHelper(20, 40, e.rejilla[0], e.rejilla[1]);
+    this.grid.position.y = 0.001;
+    this.grid.visible = visible;
+    this.scene.add(this.grid);
   }
 
   get canvas() {

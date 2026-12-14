@@ -1,36 +1,36 @@
 // Guardado del diseño.
 //
-// El diseño completo (base, color, deformación, proporciones, llantas y
-// piezas) se convierte en un objeto JSON. Ahora se autoguarda en el navegador;
+// El diseño completo (ajustes de apariencia, deformación y piezas) se convierte en un objeto JSON. Ahora se autoguarda en el navegador;
 // en el paso 4 este mismo formato servirá para exportar, importar y compartir.
 
 const KEY = 'cookyecatcars:diseño';
 export const FORMAT_VERSION = 1;
 
+// Ajustes de la interfaz que no forman parte del diseño.
+const UI_ONLY = ['verPuntos', 'verMalla'];
+
 export function serialize(app) {
-  const d = app.design;
+  const ajustes = { ...app.design };
+  for (const k of UI_ONLY) delete ajustes[k];
   return {
     version: FORMAT_VERSION,
-    base: d.base,
-    color: d.color,
-    simetria: d.simetria,
-    radio: d.radio,
-    proporciones: { largo: d.largo, ancho: d.ancho, alto: d.alto },
-    llantas: d.llantas,
-    colorLlantas: d.colorLlantas,
+    ajustes, // base, colores, pintura, proporciones, llantas, entorno…
     deformacion: app.car.deformer.handles.map((h) => h.offset.toArray()),
     piezas: app.parts.toJSON(),
   };
 }
 
-export function deserialize(app, data) {
+export function deserialize(app, data, bases) {
   if (!data || data.version !== FORMAT_VERSION) return false;
-  const d = app.design;
-  Object.assign(d, {
+  // Formato inicial del paso 2 (campos sueltos), todavía admitido.
+  const legacy = data.ajustes ? {} : {
     base: data.base, color: data.color, simetria: data.simetria, radio: data.radio,
-    ...data.proporciones, llantas: data.llantas, colorLlantas: data.colorLlantas ?? d.colorLlantas,
-  });
-  app.loadBase(d.base, { keepParts: false });
+    ...data.proporciones, llantas: data.llantas, colorLlantas: data.colorLlantas,
+  };
+  const ajustes = Object.fromEntries(Object.entries({ ...legacy, ...data.ajustes }).filter(([, v]) => v !== undefined));
+  if (!bases[ajustes.base]) return false;
+  Object.assign(app.design, ajustes);
+  app.loadBase(app.design.base, { keepParts: false });
   const handles = app.car.deformer.handles;
   (data.deformacion ?? []).forEach((o, i) => handles[i]?.offset.fromArray(o));
   app.parts.fromJSON(data.piezas);

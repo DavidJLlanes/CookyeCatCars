@@ -1,8 +1,13 @@
 import GUI from 'lil-gui';
 import { BASES } from '../model/bases/index.js';
 import { RIM_STYLES } from '../model/wheels.js';
+import { PAINT_FINISHES, PALETTE, GLASS_TINTS, TRIM_OPTIONS, LIGHT_TINTS } from '../model/paints.js';
+import { ENVIRONMENTS } from '../core/environments.js';
 import { PARTS } from '../parts/catalog.js';
 import { capture } from '../render/capture.js';
+
+/** { nombre visible: clave } a partir de un catálogo { clave: { nombre } }. */
+const options = (catalog) => Object.fromEntries(Object.entries(catalog).map(([k, v]) => [v.nombre, k]));
 
 // Panel lateral. Cada sección se crea en su propia función para poder
 // añadir secciones nuevas (p. ej. render o exportar) sin tocar las demás.
@@ -12,6 +17,9 @@ export class Panel {
     this.app = app;
     this.gui = new GUI({ title: 'CookyeCat Cars' });
     this.buildCar();
+    this.buildPaint();
+    this.buildDetails();
+    this.buildScene();
     this.buildEdit();
     this.buildProportions();
     this.buildParts();
@@ -34,10 +42,49 @@ export class Panel {
       app.loadBase(id);
       this.refresh();
     });
-    f.addColor(d, 'color').name('Color').onChange(() => app.applyLook());
-    const rims = Object.fromEntries(Object.entries(RIM_STYLES).map(([k, v]) => [v.nombre, k]));
-    f.add(d, 'llantas', rims).name('Llantas').onChange((s) => { app.car.setRimStyle(s); app.events.emit('design:changed'); });
-    f.addColor(d, 'colorLlantas').name('Color llantas').onChange(() => app.applyLook());
+  }
+
+  buildPaint() {
+    const { app } = this;
+    const d = app.design;
+    const look = () => app.applyLook();
+    const f = this.gui.addFolder('Pintura');
+    const swatch = { paleta: 'Personalizado' };
+    f.add(swatch, 'paleta', Object.keys(PALETTE)).name('Paleta').onChange((name) => {
+      if (!PALETTE[name]) return;
+      d.color = PALETTE[name];
+      cColor.updateDisplay();
+      look();
+    });
+    const cColor = f.addColor(d, 'color').name('Color').onChange(() => {
+      swatch.paleta = 'Personalizado';
+      this.refresh();
+      look();
+    });
+    f.add(d, 'pintura', options(PAINT_FINISHES)).name('Tipo de pintura').onChange(look);
+    f.add(d, 'techoBicolor').name('Techo bicolor').onChange(look);
+    f.addColor(d, 'colorTecho').name('Color del techo').onChange(look);
+  }
+
+  buildDetails() {
+    const { app } = this;
+    const d = app.design;
+    const look = () => app.applyLook();
+    const f = this.gui.addFolder('Detalles');
+    f.add(d, 'lunas', options(GLASS_TINTS)).name('Lunas').onChange(look);
+    f.add(d, 'molduras', options(TRIM_OPTIONS)).name('Molduras y bajos').onChange(look);
+    f.add(d, 'faros', options(LIGHT_TINTS)).name('Faros').onChange(look);
+    f.add(d, 'llantas', options(RIM_STYLES)).name('Llantas').onChange((s) => { app.car.setRimStyle(s); app.events.emit('design:changed'); });
+    f.addColor(d, 'colorLlantas').name('Color llantas').onChange(look);
+    f.addColor(d, 'colorPinzas').name('Pinzas de freno').onChange(look);
+    f.close();
+  }
+
+  buildScene() {
+    const { app } = this;
+    const f = this.gui.addFolder('Escena');
+    f.add(app.design, 'entorno', options(ENVIRONMENTS)).name('Entorno').onChange(() => app.applyLook());
+    f.close();
   }
 
   buildEdit() {
