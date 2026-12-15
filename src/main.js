@@ -8,9 +8,11 @@ import { serialize } from './io/design.js';
 import { startErrorReports } from './core/errors.js';
 import { startUpdateCheck } from './core/updates.js';
 import { startUsageStats } from './io/usage.js';
+import { blockPageZoom } from './core/noZoom.js';
 import './styles/main.css';
 
 startErrorReports(); // lo primero: así también avisa si falla al arrancar
+blockPageZoom(); // sin zoom de la página entera en el móvil (core/noZoom.js)
 
 // Editor modular low-poly (página principal).
 const app = new App({
