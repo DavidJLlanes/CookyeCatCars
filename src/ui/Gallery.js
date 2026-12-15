@@ -44,7 +44,8 @@ export const carLink = (id) => `${API}coche/${encodeURIComponent(id)}`;
 
 async function api(ruta, opciones = {}) {
   const headers = {};
-  if (opciones.body) headers['Content-Type'] = 'application/json';
+  // El servidor solo acepta cambios (votar, publicar…) que vengan como JSON desde la app.
+  if (opciones.body || (opciones.method && opciones.method !== 'GET')) headers['Content-Type'] = 'application/json';
   if (opciones.clave) headers['X-Clave'] = opciones.clave;
   const res = await fetch(API + ruta, { ...opciones, headers });
   const datos = await res.json().catch(() => null);

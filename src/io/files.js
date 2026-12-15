@@ -21,6 +21,8 @@ export function pickTextFile(accept = '.json,application/json') {
     input.onchange = () => {
       const file = input.files?.[0];
       if (!file) return reject(new Error('Ningún archivo'));
+      // Un diseño o una copia de seguridad ocupan poco: lo enorme no es nuestro.
+      if (file.size > 50 * 1024 * 1024) return reject(new Error('El archivo es demasiado grande'));
       file.text().then(resolve, reject);
     };
     input.click();

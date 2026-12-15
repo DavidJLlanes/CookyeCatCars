@@ -140,6 +140,27 @@ prueba('escenarios y horas del día', async ({ app, errores }) => {
   igual(errores(), [], 'errores al dibujar');
 });
 
+prueba('un diseño malformado o malicioso no rompe la app', async ({ app, errores }) => {
+  const r = await app((a) => {
+    const malo = JSON.parse(`{"tipo":"modular","ajustes":{"base":"suv","__proto__":{"roto":1},"color":"red;}","colorTecho":"#123456",
+      "piezas":"no-es-objeto","colorPiezas":{"aleron":"url(x)"},"pegatinas":[{"tipo":"imagen"},{"tipo":"huella","p":[0,1,0],"n":[0,1,0]}],"numero":"siete",
+      "suspension":1e400,"nombre":{"x":1},"posPiezas":{"techo":{"y":"a","z":0.1}}},
+      "forma":{"carroceria":["1",2,3],"cabina":[1,2,3]}}`);
+    const ok = a.load(malo);
+    a.viewport.render();
+    return {
+      ok, base: a.design.base, contaminado: ({}).roto !== undefined, color: a.design.color, techo: a.design.colorTecho,
+      piezas: typeof a.design.piezas, pegatinas: a.design.pegatinas.length, numero: a.design.numero,
+      nombre: typeof a.design.nombre, pos: a.design.posPiezas,
+    };
+  });
+  igual([r.ok, r.base, r.contaminado], [true, 'suv', false], 'carga');
+  cierto(r.color !== 'red;}' && r.techo === '#123456', 'colores');
+  igual([r.piezas, r.pegatinas, typeof r.numero, r.nombre], ['object', 1, 'number', 'string'], 'tipos (y solo la pegatina bien puesta)');
+  igual(r.pos, { techo: { z: 0.1 } }, 'ajuste de piezas');
+  igual(errores(), [], 'errores al dibujar');
+});
+
 prueba('el escenario no tapa el coche y la noche cambia la luz', async ({ app, errores }) => {
   const r = await app((a) => {
     const v = a.viewport;
@@ -289,13 +310,23 @@ prueba('galería: publicar, votar, reto e imagen en revisión', async ({ app }) 
     diseno.ajustes.pegatinas = [];
     const pub = (extra) => api('galeria', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre: 'Gatito', autor: 'Pruebas', diseno, foto, ...extra }) });
     const c = await pub({ reto: true });
-    const voto = await api(`galeria/${c.id}/voto`, { method: 'POST' });
+    const ajena = await fetch(`api/galeria/${c.id}/voto`, { method: 'POST' }).then((x) => x.status); // como desde otra web
+    const voto = await api(`galeria/${c.id}/voto`, { method: 'POST', headers: { 'Content-Type': 'application/json' } });
     const reto = await api('reto');
     const delReto = await api(`galeria?reto=${reto.semana}`);
     diseno.ajustes.pegatinas = [{ tipo: 'imagen', img: 'data:image/png;base64,AAAA', asp: 1 }];
     const conImagen = await pub({});
     const lista = await api('galeria');
-    return { id: !!c.id, votos: voto.votos, tema: !!reto.tema, participantes: reto.participantes, enReto: delReto.coches.length, revision: conImagen.revision, visibles: lista.coches.map((x) => x.id).includes(conImagen.id) };
+    // Desde otra «IP», para no gastar los límites del resto de pruebas.
+    const otra = { 'X-Real-IP': '10.9.9.9' };
+    const json = { ...otra, 'Content-Type': 'application/json' };
+    // Diseño roto y foto que no es JPEG: el servidor los rechaza sin fallar.
+    const roto = await fetch('api/galeria', { method: 'POST', headers: json, body: JSON.stringify({ diseno: { tipo: 'modular', ajustes: null }, foto }) }).then((x) => x.status);
+    const noJpeg = await fetch('api/galeria', { method: 'POST', headers: json, body: JSON.stringify({ diseno, foto: 'data:image/jpeg;base64,PGh0bWw+PHNjcmlwdD4=' }) }).then((x) => x.status);
+    // Clave de moderación: tras muchos intentos fallidos, ni la buena entra.
+    for (let i = 0; i < 20; i++) await fetch('api/admin', { headers: { ...otra, 'X-Clave': `mala${i}` } });
+    const bloqueada = await fetch('api/admin', { headers: { ...otra, 'X-Clave': 'pruebas' } }).then((x) => x.status);
+    return { ajena, roto, noJpeg, bloqueada, id: !!c.id, votos: voto.votos, tema: !!reto.tema, participantes: reto.participantes, enReto: delReto.coches.length, revision: conImagen.revision, visibles: lista.coches.map((x) => x.id).includes(conImagen.id) };
   });
   cierto(r.id, 'no se publicó');
   igual(r.votos, 1, 'votos');
@@ -303,6 +334,7 @@ prueba('galería: publicar, votar, reto e imagen en revisión', async ({ app }) 
   igual([r.participantes, r.enReto], [1, 1], 'participantes del reto');
   igual(r.revision, 'imagen', 'la imagen propia no pasó a revisión');
   igual(r.visibles, false, 'un coche con imagen sin revisar se ve en la lista');
+  igual([r.ajena, r.roto, r.noJpeg, r.bloqueada], [415, 400, 400, 403], 'voto desde otra web, diseño roto, foto falsa y clave tras fallos');
 });
 
 prueba('colores que combinan', async ({ app }) => {

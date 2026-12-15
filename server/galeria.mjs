@@ -54,6 +54,9 @@ const LIMITES = {
   votosPorHora: 120,
   denunciasParaOcultar: 3,
   errores: 200, // fallos distintos que se guardan
+  clavesUso: 400, // nombres distintos por tipo en las estadísticas de uso
+  intentosClave: 20, // claves de moderación equivocadas por persona y hora
+  pegatinas: 40,
   reacciones: ['😻', '🔥', '😂', '🤩'],
   semana: 7 * 24 * 3600 * 1000,
 };
@@ -209,7 +212,8 @@ function leerCuerpo(req) {
     });
     req.on('end', () => {
       try {
-        resolve(JSON.parse(Buffer.concat(partes).toString('utf8') || '{}'));
+        const v = JSON.parse(Buffer.concat(partes).toString('utf8') || '{}');
+        resolve(v && typeof v === 'object' && !Array.isArray(v) ? v : {});
       } catch {
         reject(Object.assign(new Error('JSON no válido'), { estado: 400 }));
       }
@@ -247,9 +251,37 @@ function votosSemana(id, desde) {
   return Object.values(votos[id] ?? {}).filter((t) => t >= desde).length;
 }
 
+/**
+ * ¿Trae la clave de moderación? Los intentos fallidos cuentan: tras
+ * LIMITES.intentosClave en una hora, esa persona ya no puede probar más.
+ */
 function esAdmin(req) {
   const clave = String(req.headers['x-clave'] ?? '');
-  return !!CLAVE && clave.length === CLAVE.length && crypto.timingSafeEqual(Buffer.from(clave), Buffer.from(CLAVE));
+  if (!CLAVE || !clave) return false;
+  const quien = persona(req);
+  if ((cuentas.get(`clave:${quien}`) ?? []).filter((t) => Date.now() - t < 3600 * 1000).length >= LIMITES.intentosClave) return false;
+  const a = crypto.createHash('sha256').update(clave).digest(), b = crypto.createHash('sha256').update(CLAVE).digest();
+  if (crypto.timingSafeEqual(a, b)) return true;
+  permitido('clave', quien, Infinity);
+  return false;
+}
+
+/**
+ * Peticiones que cambian algo: solo desde la propia app. Un formulario o un
+ * fetch de otra web no puede mandar Content-Type JSON sin permiso (CORS), así
+ * que así nadie vota o denuncia desde otra página con el navegador de otro.
+ */
+const desdeLaApp = (req) => String(req.headers['content-type'] ?? '').startsWith('application/json');
+
+/** Diseño publicado con la forma esperada (lo demás lo limpia la app al abrirlo). */
+function disenoValido(d) {
+  const obj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+  if (!obj(d) || d.tipo !== 'modular' || !obj(d.ajustes)) return false;
+  if (typeof d.ajustes.base !== 'string') return false;
+  if (d.forma !== undefined && !obj(d.forma)) return false;
+  const p = d.ajustes.pegatinas;
+  if (p !== undefined && (!Array.isArray(p) || p.length > LIMITES.pegatinas || !p.every(obj))) return false;
+  return true;
 }
 
 const html = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -328,7 +360,14 @@ async function atender(req, res) {
     const quien = persona(req);
     if (!permitido('uso', quien, 10)) return responder(res, 200, { ok: true });
     const b = await leerCuerpo(req);
-    const sumar = (tipo, k) => { k = texto(k, 40); if (k) uso[tipo][k] = (uso[tipo][k] ?? 0) + 1; };
+    // Solo nombres de catálogo (letras, números, _ : -) y un máximo de claves por tipo.
+    const sumar = (tipo, k) => {
+      k = texto(k, 40);
+      if (!/^[A-Za-z0-9_:-]+$/.test(k)) return;
+      const nueva = !Object.hasOwn(uso[tipo], k);
+      if (nueva && Object.keys(uso[tipo]).length >= LIMITES.clavesUso) return;
+      uso[tipo][k] = (nueva ? 0 : uso[tipo][k]) + 1;
+    };
     sumar('bases', b.base);
     sumar('escenarios', b.escenario);
     sumar('dibujos', b.dibujo);
@@ -344,7 +383,9 @@ async function atender(req, res) {
 
   if (req.method === 'GET' && partes[1] === 'coche' && valido(partes[2] ?? '')) {
     const c = indice.find((x) => x.id === partes[2] && !x.oculto);
-    return responder(res, c ? 200 : 404, Buffer.from(paginaCompartir(req, c, partes[2])), 'text/html; charset=utf-8');
+    const pagina = Buffer.from(paginaCompartir(req, c, partes[2]));
+    res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    return responder(res, c ? 200 : 404, pagina, 'text/html; charset=utf-8');
   }
 
   if (partes[1] === 'admin') {
@@ -377,15 +418,19 @@ async function atender(req, res) {
     return responder(res, 200, { coches: lista.slice(pagina * n, pagina * n + n).map(publico), total: lista.length, pagina });
   }
 
+  if ((req.method === 'POST' || req.method === 'DELETE') && !desdeLaApp(req)) return error(res, 415, 'Usa la app para esto');
+
   if (req.method === 'POST' && !id) {
     const quien = persona(req);
     if (!permitido('publicar', quien, LIMITES.publicarPorHora)) return error(res, 429, 'Has publicado muchos coches seguidos. Prueba dentro de un rato.');
     const b = await leerCuerpo(req);
     const diseno = b.diseno;
-    if (!diseno || diseno.tipo !== 'modular' || typeof diseno.ajustes !== 'object') return error(res, 400, 'El diseño no es válido');
+    if (!disenoValido(diseno)) return error(res, 400, 'El diseño no es válido');
     if (JSON.stringify(diseno).length > LIMITES.diseno) return error(res, 413, 'El diseño es demasiado grande');
     const foto = String(b.foto ?? '');
     if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(foto) || foto.length > LIMITES.foto) return error(res, 400, 'La foto no es válida');
+    // Que de verdad sea un JPEG (empieza por FF D8 FF).
+    if (!Buffer.from(foto.slice(23, 31), 'base64').subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return error(res, 400, 'La foto no es válida');
     if (malsonante(b.nombre) || malsonante(b.autor)) return error(res, 400, 'Ese nombre no está permitido. Prueba con otro.');
     const coche = {
       id: nuevoId(),
@@ -402,7 +447,7 @@ async function atender(req, res) {
     const madre = indice.find((c) => c.id === String(b.origen ?? ''));
     if (madre) coche.origen = { id: madre.id, nombre: madre.nombre, autor: madre.autor };
     // Las imágenes propias (pegatinas) las revisa el moderador antes de que se vean.
-    if ((diseno.ajustes.pegatinas ?? []).some?.((p) => p?.tipo === 'imagen')) {
+    if ((diseno.ajustes.pegatinas ?? []).some((p) => p.tipo === 'imagen' || p.img !== undefined)) {
       coche.oculto = true;
       coche.revision = 'imagen';
     }
@@ -451,7 +496,7 @@ async function atender(req, res) {
     const c = leer(`coches/${id}.json`, null);
     if (!c) return error(res, 404, 'No existe');
     const img = Buffer.from(c.foto.split(',')[1], 'base64');
-    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': img.length, 'Cache-Control': 'public, max-age=86400' });
+    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': img.length, 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
     return res.end(img);
   }
 

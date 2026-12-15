@@ -4,7 +4,7 @@ import { createMaterials, applyDesign } from '../car/materials.js';
 import { BASES } from '../bases/index.js';
 import { misDisenos } from '../io/myDesigns.js';
 import { renderImage } from '../io/export.js';
-import { serialize } from '../io/design.js';
+import { serialize, cleanDesign } from '../io/design.js';
 import { download, slug } from '../io/files.js';
 import { toast } from '../ui/Toast.js';
 
@@ -52,6 +52,8 @@ export class Garage {
 
   /** Construye un coche guardado con sus propios materiales. */
   build(data) {
+    data = cleanDesign(data, this.app.defaults); // pueden venir de una copia importada
+    if (!data) return null;
     const d = { ...structuredClone(this.app.defaults), ...data.ajustes };
     const base = BASES[d.base];
     if (!base) return null;

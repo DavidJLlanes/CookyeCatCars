@@ -11,12 +11,28 @@ async function compress(text) {
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+// Un diseño descomprimido nunca pasa de esto (con imágenes propias incluidas):
+// un enlace preparado para descomprimirse en gigas se corta antes.
+const MAX_DESCOMPRIMIDO = 3 * 1024 * 1024;
+
 async function decompress(code) {
   const b64 = code.replace(/-/g, '+').replace(/_/g, '/');
   const bin = atob(b64);
   const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  return new Response(stream).text();
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const partes = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > MAX_DESCOMPRIMIDO) {
+      reader.cancel();
+      throw new Error('Enlace demasiado grande');
+    }
+    partes.push(value);
+  }
+  return new TextDecoder().decode(await new Blob(partes).arrayBuffer());
 }
 
 /** Devuelve el enlace completo que reproduce el diseño. */

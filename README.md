@@ -243,6 +243,22 @@ location /cars/api/ {
 }
 ```
 
+**Encierro del servicio** (recomendado): `server/galeria-seguridad.conf` es un
+añadido de systemd que solo deja al servicio escribir en su carpeta de datos,
+sin permisos extra y con tope de memoria. Se copia a
+`/etc/systemd/system/cookyecat-galeria.service.d/seguridad.conf` y se hace
+`sudo systemctl daemon-reload && sudo systemctl restart cookyecat-galeria`.
+
+**Seguridad de la galería**, resumen:
+- La clave de moderación (`GALERIA_CLAVE`) debe ser larga y no la del ejemplo.
+  Tras 20 intentos fallidos en una hora desde la misma conexión no se aceptan más.
+- Votar, reaccionar, denunciar, publicar y moderar solo se aceptan como JSON
+  desde la app (otra web no puede hacerlo con el navegador de quien la visita).
+- Cada persona es un resumen con sal de su IP (nunca la IP en claro); por eso
+  nginx tiene que pasar `X-Real-IP`.
+- Los diseños que llegan de fuera (galería, enlaces, archivos, copias) se
+  limpian en `src/io/design.js` → `cleanDesign` antes de abrirlos.
+
 Copia de seguridad diaria (a las 4:00, guarda 14 días), con `sudo crontab -e`:
 
 ```cron
