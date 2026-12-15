@@ -114,7 +114,8 @@ src/
   car/          el coche: bloques low-poly (LoftBlock), materiales, ruedas,
                 pinturas, coche al azar (random.js) y unión de mallas (merge.js)
   bases/        medidas de cada base (index.js) y generador de bloques
-  parts/        catálogo de piezas por ranuras (index.js: SLOTS, GROUPS, ZONAS)
+  parts/        catálogo de piezas por ranuras (index.js: SLOTS, GROUPS, ZONAS);
+                variantes/ añade más piezas a las ranuras, por zona del coche
   editor/       puntos arrastrables e historial
   io/           guardar, compartir, exportar y fotos
   drive/        modo conducir y circuito
@@ -137,9 +138,21 @@ server/
   construye sobre las medidas vivas del coche (`parts/util.js → shape`), así
   que sigue la deformación. **Ranura nueva**: créala en su archivo y añádela
   a `SLOTS` y a un grupo de `GROUPS` en `src/parts/index.js`.
-- **Piezas que no pueden ir juntas**: añádelas a su zona en `ZONAS` (`src/parts/index.js`).
+- **Muchas piezas de una vez**: en `src/parts/variantes/` (frontal, trasera,
+  techo, laterales, fantasía). Cada archivo exporta `{ ranura: { id: v(nombre,
+  construir, { zonas }) } }` con las ayudas de `variantes/kit.js`; un archivo
+  nuevo se suma a `EXTRA` en `variantes/index.js`. Un id repetido o una ranura
+  que no existe dan error al arrancar.
+- **Piezas que no pueden ir juntas**: añádelas a su zona en `ZONAS` (`src/parts/index.js`)
+  o, en `variantes/`, con `zonas: ['techo']` en la propia pieza.
+- **Volumen**: faros, pilotos, rejillas y matrícula de la carrocería son
+  `detalles` con `sale`, `bisel` y una carcasa opcional (`marco`, `marcoSale`)
+  en `src/bases/generator.js`. Las formas planas de las piezas se extruyen
+  (no uses ShapeGeometry ni PlaneGeometry sueltas: parecen pegatinas).
 - **Vinilo nuevo**: una variante en `src/parts/vinilos.js`.
 - **Llanta o neumático**: `LLANTAS` o `NEUMATICOS` en `src/car/wheels.js`.
+  `buildWheel` ya hunde la llanta en el neumático y le pone labio; los radios
+  de `spokes` salen en plato y `spoked` añade tuercas.
 - **Material, acabado o lunas**: `src/car/materials.js`. **Colores de la paleta**: `src/car/paints.js`.
 - **Entorno de luz**: `src/core/environments.js`.
 - **Escenario de fondo**: una entrada en `ESCENARIOS` de `src/scenes/index.js`

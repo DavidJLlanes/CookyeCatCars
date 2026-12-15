@@ -77,14 +77,16 @@ export const LUCES = {
 /** Faros, parrilla, pilotos y matrícula en las tapas de la carrocería. */
 function bodyLights(luces = {}) {
   const L = Object.fromEntries(Object.entries(LUCES).map(([k, v]) => [k, { ...v, ...luces[k] }]));
-  const tapa = (extremo, k, material, sale, espejo) => ({ tapa: extremo, esquinas: [1, 3], ...L[k], material, sale, espejo });
+  // Cada luz lleva carcasa (marco) y un cristal abombado que sale más; la
+  // rejilla queda hundida dentro de su marco. Así tienen volumen.
+  const tapa = (extremo, k, material, sale, espejo, extra) => ({ tapa: extremo, esquinas: [1, 3], ...L[k], material, sale, espejo, ...extra });
   return [
-    tapa('delante', 'faro', 'faro', 0.035, true),
-    tapa('delante', 'rejilla', 'rejilla', 0.02, false),
-    tapa('detras', 'piloto', 'piloto', 0.03, true),
-    tapa('detras', 'matricula', 'matricula', 0.01, false),
-    { tapa: 'delante', esquinas: [1, 3], u: [L.faro.u[0], L.faro.u[1] * 0.6], v: [L.faro.v[0] - 0.22, L.faro.v[0] - 0.06], material: 'intermitente', sale: 0.025, espejo: true },
-    { tapa: 'detras', esquinas: [1, 3], u: [L.piloto.u[0], L.piloto.u[1]], v: [L.piloto.v[0] - 0.2, L.piloto.v[0] - 0.05], material: 'faro', sale: 0.02, espejo: true },
+    tapa('delante', 'faro', 'faro', 0.055, true, { bisel: 0.14, marco: 'plastico', marcoSale: 0.03 }),
+    tapa('delante', 'rejilla', 'rejilla', 0.022, false, { bisel: 0.03, marco: 'plastico', marcoSale: 0.04, marcoAncho: 0.06 }),
+    tapa('detras', 'piloto', 'piloto', 0.045, true, { bisel: 0.12, marco: 'plastico', marcoSale: 0.025 }),
+    tapa('detras', 'matricula', 'matricula', 0.02, false, { marco: 'plastico', marcoSale: 0.012, marcoAncho: 0.05 }),
+    { tapa: 'delante', esquinas: [1, 3], u: [L.faro.u[0], L.faro.u[1] * 0.6], v: [L.faro.v[0] - 0.22, L.faro.v[0] - 0.06], material: 'intermitente', sale: 0.035, bisel: 0.12, espejo: true },
+    { tapa: 'detras', esquinas: [1, 3], u: [L.piloto.u[0], L.piloto.u[1]], v: [L.piloto.v[0] - 0.2, L.piloto.v[0] - 0.05], material: 'faro', sale: 0.03, bisel: 0.12, espejo: true },
   ];
 }
 
@@ -124,13 +126,13 @@ function bodySides(base) {
     const f = faceAt(zs, z - 0.12);
     if (!f) continue;
     const dv = 0.07 / f.len;
-    out.push({ cara: [f.i, 2], u: [0.5, 0.64], v: [Math.max(0, f.v - dv), Math.min(1, f.v + dv)], material: 'plastico', sale: 0.012, espejo: true });
+    out.push({ cara: [f.i, 2], u: [0.5, 0.64], v: [Math.max(0, f.v - dv), Math.min(1, f.v + dv)], material: 'plastico', sale: 0.025, espejo: true });
   }
   // Intermitente lateral, detrás de la rueda delantera.
   const fi = faceAt(zs, base.ruedas.z[0] - base.ruedas.radio * 1.7);
   if (fi) {
     const dv = 0.035 / fi.len;
-    out.push({ cara: [fi.i, 2], u: [0.12, 0.26], v: [fi.v - dv, fi.v + dv], material: 'intermitente', sale: 0.008, espejo: true });
+    out.push({ cara: [fi.i, 2], u: [0.12, 0.26], v: [fi.v - dv, fi.v + dv], material: 'intermitente', sale: 0.02, espejo: true });
   }
   return out;
 }
@@ -148,12 +150,12 @@ function bumper(id, z0, z1, y0, y1, w, material, exterior) {
   const tapa = exterior === 0 ? 'delante' : 'detras';
   const detalles = exterior === 0
     ? [
-      { tapa, esquinas: [1, 3], u: [0.3, 0.7], v: [0.18, 0.62], material: 'rejilla', sale: 0.012 },
-      { tapa, esquinas: [1, 3], u: [0.05, 0.16], v: [0.3, 0.6], material: 'faro', sale: 0.015, espejo: true },
+      { tapa, esquinas: [1, 3], u: [0.3, 0.7], v: [0.18, 0.62], material: 'rejilla', sale: 0.02, bisel: 0.04 },
+      { tapa, esquinas: [1, 3], u: [0.05, 0.16], v: [0.3, 0.6], material: 'faro', sale: 0.04, bisel: 0.16, marco: 'cromo', marcoSale: 0.022, espejo: true },
     ]
     : [
-      { tapa, esquinas: [1, 3], u: [0.04, 0.13], v: [0.35, 0.62], material: 'piloto', sale: 0.012, espejo: true },
-      { tapa, esquinas: [1, 3], u: [0.32, 0.68], v: [0.12, 0.3], material: 'rejilla', sale: 0.01 },
+      { tapa, esquinas: [1, 3], u: [0.04, 0.13], v: [0.35, 0.62], material: 'piloto', sale: 0.035, bisel: 0.16, marco: 'cromo', marcoSale: 0.02, espejo: true },
+      { tapa, esquinas: [1, 3], u: [0.32, 0.68], v: [0.12, 0.3], material: 'rejilla', sale: 0.018, bisel: 0.04 },
     ];
   return {
     id, material, limite: 0.25, editables: { anillos: [exterior], puntos: [2, 3, 4] }, detalles,

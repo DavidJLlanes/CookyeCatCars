@@ -25,6 +25,8 @@ import { parrilla, faros, aletines, tomasLaterales, deflectores, parasol, gancho
 // Para añadir una pieza: una variante más en su ranura. Para una ranura
 // nueva: créala en el archivo que toque y añádela aquí.
 
+import { EXTRA } from './variantes/index.js';
+
 export const SLOTS = Object.fromEntries(
   Object.entries({ paragolpesDelantero, paragolpesTrasero, escape, aleron, techo, capo, laterales, luces, snorkel, portaRueda, retrovisores, vinilos, antena, faldillas, caja, accesorioTrasero,
     parrilla, faros, aletines, tomasLaterales, deflectores, parasol, ganchos,
@@ -56,6 +58,22 @@ export const ZONAS = {
   porton: { portaRueda: '*', adornoTrasero: ['cohete'], accesorioTrasero: ['portabicis', 'planchas', 'cofre'] },
   frenteBajo: { paragolpesDelantero: ['empujador', 'defensa'], adornoFrontal: ['quitanieves', 'dientes', 'colmillos'] },
 };
+
+// Variantes extra (parts/variantes/): se añaden a su ranura y, si lo dicen,
+// a sus zonas de choque.
+for (const area of EXTRA) {
+  for (const [slot, variantes] of Object.entries(area)) {
+    if (!SLOTS[slot]) throw new Error(`Variantes para una ranura que no existe: ${slot}`);
+    for (const [id, def] of Object.entries(variantes)) {
+      if (SLOTS[slot].variantes[id]) throw new Error(`Variante repetida: ${slot}/${id}`);
+      SLOTS[slot].variantes[id] = def;
+      for (const z of def.zonas ?? []) {
+        ZONAS[z] ??= {};
+        if (ZONAS[z][slot] !== '*') (ZONAS[z][slot] ??= []).push(id);
+      }
+    }
+  }
+}
 
 /** Zonas que ocupa una variante de una ranura. */
 export function zonesOf(slot, variant) {

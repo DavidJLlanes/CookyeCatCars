@@ -166,18 +166,23 @@ export const faros = {
   },
 };
 
-/** Aletines: tira gruesa que sigue el borde de cada aleta. */
-function flares(remaches, mat = 'plastico') {
+/**
+ * Aletines: tira gruesa que sigue el borde de cada aleta. `mat` es el nombre
+ * de un material del coche o un material propio; opciones: aletas, ancho,
+ * alto, fuera y remache (material de los remaches).
+ */
+export function flares(remaches, mat = 'plastico', { aletas = ['aletaDelantera', 'aletaTrasera'], ancho = 0.08, alto = 0.1, fuera = 0.03, remache = 'cromo' } = {}) {
   return (s, m, car) => {
     const g = new THREE.Group();
-    for (const id of ['aletaDelantera', 'aletaTrasera']) {
-      const pts = car.byId[id].verts.map((r) => r[2].clone().add(new THREE.Vector3(0.03, -0.02, 0)));
+    const M = m[mat] ?? mat, R = m[remache] ?? remache;
+    for (const id of aletas) {
+      const pts = car.byId[id].verts.map((r) => r[2].clone().add(new THREE.Vector3(fuera, -0.02, 0)));
       g.add(pair((sx) => {
         const h = new THREE.Group();
         for (let i = 1; i < pts.length; i++) {
           const a = pts[i - 1], b = pts[i];
-          h.add(segBox([sx * a.x, a.y, a.z], [sx * b.x, b.y, b.z], 0.08, 0.1, m[mat]));
-          if (remaches) h.add(cyl(0.015, 0.015, 0.02, 6, m.cromo, [sx * (a.x + 0.04), a.y, a.z], 'x'));
+          h.add(segBox([sx * a.x, a.y, a.z], [sx * b.x, b.y, b.z], ancho, alto, M));
+          if (remaches) h.add(cyl(0.015, 0.015, 0.02, 6, R, [sx * (a.x + ancho / 2), a.y, a.z], 'x'));
         }
         return h;
       }));

@@ -36,8 +36,6 @@ const M = {
   llama: () => mat('llama', () => flat('#ff8a1a', { emissive: '#ff5a00', emissiveIntensity: 1.4 })),
   llamaInt: () => mat('llamaInt', () => flat('#fff07a', { emissive: '#ffe14a', emissiveIntensity: 1.6 })),
   verde: () => mat('verde', () => flat('#5ee05a')),
-  morado: () => mat('morado', () => flat('#9b5bff', { side: THREE.DoubleSide })),
-  ala: () => mat('ala', () => flat('#ffb3d0', { side: THREE.DoubleSide })),
   murcielago: () => mat('murcielago', () => flat('#1a1424', { side: THREE.DoubleSide })),
 };
 
@@ -314,7 +312,7 @@ export const adornoTrasero = {
         const g = new THREE.Group();
         g.add(tube([x, y, z], [x, y + 1.3, z], 0.012, m.metal, 4));
         const flag = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0, 0.3), new THREE.Vector2(-0.5, 0.15)]);
-        const f = mesh(new THREE.ShapeGeometry(flag), m.rojo, [x, y + 0.98, z], [0, Math.PI / 2, 0]);
+        const f = mesh(new THREE.ExtrudeGeometry(flag, { depth: 0.012, bevelEnabled: false }), m.rojo, [x, y + 0.98, z], [0, Math.PI / 2, 0]);
         f.material.side = THREE.DoubleSide;
         g.add(f);
         return g;
@@ -396,29 +394,13 @@ export const alas = {
         const p = s.body[2][2];
         const zc = (s.cab[1][1].z + s.cab[2][1].z) / 2;
         const borde = [[0, 0.3], [0.45, 0.4], [0.95, 0.5], [0.8, 0.1], [0.6, 0.2], [0.4, -0.08], [0.2, 0.02], [0, -0.3]];
-        const geo = new THREE.ShapeGeometry(new THREE.Shape(borde.map(([x, y]) => new THREE.Vector2(x, y))));
+        const geo = new THREE.ExtrudeGeometry(new THREE.Shape(borde.map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.025, bevelEnabled: false });
         return pair((sx) => {
           const g = new THREE.Group();
           g.position.set(sx * (s.ancho - 0.05), p.y + 0.05, zc);
           g.scale.x = sx;
           g.rotation.z = sx * 0.3;
           g.add(mesh(geo, M.murcielago(), [0, 0, 0], [-Math.PI / 2, 0, 0]));
-          return g;
-        });
-      },
-    },
-    mariposa: {
-      nombre: 'De mariposa',
-      construir: (s) => {
-        const r = roof(s);
-        return pair((sx) => {
-          const g = new THREE.Group();
-          g.position.set(sx * r.w * 0.9, r.y, r.z);
-          g.scale.x = sx;
-          g.rotation.y = 0.5;
-          g.add(mesh(new THREE.CircleGeometry(0.3, 10), M.ala(), [0.3, 0.24, 0.06]));
-          g.add(mesh(new THREE.CircleGeometry(0.2, 10), M.morado(), [0.24, -0.02, -0.04]));
-          g.add(mesh(new THREE.CircleGeometry(0.09, 8), M.morado(), [0.36, 0.3, 0.07]));
           return g;
         });
       },
@@ -498,19 +480,21 @@ export const bujes = {
 };
 
 /** Neón bajo el coche: tira de luz y reflejo en el suelo. */
-function neon(color) {
+/** Neón con nombre propio; color2 tiñe los tramos de delante y detrás. */
+export function neon(color, nombre, color2 = color) {
   return {
-    nombre: { '#22a7ff': 'Azul', '#ff3fb4': 'Rosa', '#39ff6a': 'Verde', '#b44bff': 'Morado', '#ffd21a': 'Amarillo', '#ff2a2a': 'Rojo', '#f2f6ff': 'Blanco' }[color],
+    nombre: nombre ?? { '#22a7ff': 'Azul', '#ff3fb4': 'Rosa', '#39ff6a': 'Verde', '#b44bff': 'Morado', '#ffd21a': 'Amarillo', '#ff2a2a': 'Rojo', '#f2f6ff': 'Blanco' }[color],
     construir: (s, m, car) => {
       const tira = mat(`neon${color}`, () => new THREE.MeshBasicMaterial({ color }));
+      const tira2 = mat(`neon${color2}`, () => new THREE.MeshBasicMaterial({ color: color2 }));
       const brillo = mat(`brillo${color}`, () => new THREE.MeshBasicMaterial({ color, alphaMap: mat('halo', () => radialTexture(0.15, 1)), transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
       const b = car.byId.bajos.verts;
       const L = b[0][0].z - b[b.length - 1][0].z, zc = (b[0][0].z + b[b.length - 1][0].z) / 2;
       const W = b[1][1].x * 2, y = b[1][0].y - 0.02;
       const g = new THREE.Group();
       g.add(pair((sx) => box(0.03, 0.02, L * 0.9, tira, [sx * W / 2, y, zc])));
-      g.add(box(W, 0.02, 0.03, tira, [0, y, zc + L * 0.45]));
-      g.add(box(W, 0.02, 0.03, tira, [0, y, zc - L * 0.45]));
+      g.add(box(W, 0.02, 0.03, tira2, [0, y, zc + L * 0.45]));
+      g.add(box(W, 0.02, 0.03, tira2, [0, y, zc - L * 0.45]));
       const glow = new THREE.Mesh(new THREE.PlaneGeometry(W + 1.4, L + 1.2), brillo);
       glow.rotation.x = -Math.PI / 2;
       glow.position.set(0, 0.006 - car.body.position.y, zc);

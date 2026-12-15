@@ -60,15 +60,27 @@ export const antena = {
   },
 };
 
-/** Faldillas tras cada rueda: material, alto (en radios) y placa cromada. */
-function mudflaps(mat, alto = 0.75, placa = false) {
+/**
+ * Faldillas tras cada rueda: material (nombre o material propio), alto (en
+ * radios) y placa (true = cromada, o su material). Opciones: ruedas (índices
+ * de eje), ancho (en anchos de rueda) y extra(g, centro, medidas) para
+ * dibujar encima.
+ */
+export function mudflaps(mat, alto = 0.75, placa = false, { ruedas = [0, 1], ancho = 0.9, extra } = {}) {
   return (s, m) => {
     const { radio: R, ancho: W, x, z } = s.ruedas;
     const y = R * (0.925 - alto / 2);
+    const M = m[mat] ?? mat, P = placa === true ? m.cromo : m[placa] ?? placa;
     const g = new THREE.Group();
-    for (const zz of z) {
-      g.add(pair((sx) => box(W * 0.9, R * alto, 0.02, m[mat], [sx * x, y, zz - R * 1.1])));
-      if (placa) g.add(pair((sx) => box(W * 0.5, R * 0.12, 0.01, m.cromo, [sx * x, y - R * alto * 0.25, zz - R * 1.1 - 0.015])));
+    for (const i of ruedas) {
+      const zz = z[i] - R * 1.1;
+      g.add(pair((sx) => box(W * ancho, R * alto, 0.03, M, [sx * x, y, zz])));
+      if (placa) g.add(pair((sx) => box(W * 0.5, R * 0.12, 0.012, P, [sx * x, y - R * alto * 0.25, zz - 0.02])));
+      if (extra) g.add(pair((sx) => {
+        const h = new THREE.Group();
+        extra(h, [sx * x, y, zz - 0.02], { R, W: W * ancho, H: R * alto, m });
+        return h;
+      }));
     }
     return g;
   };

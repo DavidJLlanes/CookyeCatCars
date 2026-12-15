@@ -19,16 +19,28 @@ import { buildStickers } from './stickers.js';
 
 const V3 = THREE.Vector3;
 
-/** Caja que sale de un cuadrilátero de la carrocería (ventana, faro…). */
+/** Caja de 8 vértices: base (0-3) y cara exterior (4-7), con sus laterales. */
+function featureMesh(material) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3), 3));
+  geo.setIndex([4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]);
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.castShadow = true;
+  return mesh;
+}
+
+/**
+ * Caja que sale de un cuadrilátero de la carrocería (ventana, faro…). Con
+ * `marco` (material) lleva además una carcasa algo mayor alrededor que sale
+ * `marcoSale`: así faros, pilotos y rejillas tienen volumen y no parecen
+ * pegatinas.
+ */
 class Feature {
-  constructor(block, spec, mirror, material) {
+  constructor(block, spec, mirror, materials) {
     Object.assign(this, { block, spec, mirror });
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3), 3));
-    // Base (0-3) y cara exterior (4-7), con sus laterales.
-    geo.setIndex([4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]);
-    this.mesh = new THREE.Mesh(geo, material);
-    this.mesh.castShadow = true;
+    this.mesh = featureMesh(materials[spec.material]);
+    this.marco = spec.marco ? featureMesh(materials[spec.marco]) : null;
+    this.meshes = this.marco ? [this.mesh, this.marco] : [this.mesh];
   }
 
   quad() {
@@ -56,18 +68,21 @@ class Feature {
     const center = b.center();
     if (mirror && b.modo === 'par') center.x = -center.x;
     if (n.dot(new V3().subVectors(c, center)) < 0) n.negate();
-    const pos = this.mesh.geometry.attributes.position;
-    const sale = s.sale ?? 0.01;
-    base.forEach((p, k) => {
-      const lo = p.clone().addScaledVector(n, 0.002);
-      // La cara exterior un poco más pequeña: canto biselado, aspecto de pieza encajada.
-      const hi = p.clone().lerp(c, 0.06).addScaledVector(n, sale);
-      pos.setXYZ(k, lo.x, lo.y, lo.z);
-      pos.setXYZ(k + 4, hi.x, hi.y, hi.z);
-    });
-    pos.needsUpdate = true;
-    this.mesh.geometry.computeVertexNormals();
-    this.mesh.geometry.computeBoundingSphere();
+    // La cara exterior un poco más pequeña: canto biselado, aspecto de pieza encajada.
+    const caja = (mesh, crece, sale, bisel) => {
+      const pos = mesh.geometry.attributes.position;
+      base.forEach((p, k) => {
+        const lo = p.clone().lerp(c, -crece).addScaledVector(n, 0.002);
+        const hi = p.clone().lerp(c, bisel - crece).addScaledVector(n, sale);
+        pos.setXYZ(k, lo.x, lo.y, lo.z);
+        pos.setXYZ(k + 4, hi.x, hi.y, hi.z);
+      });
+      pos.needsUpdate = true;
+      mesh.geometry.computeVertexNormals();
+      mesh.geometry.computeBoundingSphere();
+    };
+    caja(this.mesh, 0, s.sale ?? 0.01, s.bisel ?? 0.06);
+    if (this.marco) caja(this.marco, s.marcoAncho ?? 0.1, s.marcoSale ?? 0.02, 0.04);
   }
 }
 
@@ -103,10 +118,10 @@ export class ModularCar {
       for (const spec of b.def.detalles ?? []) {
         const sides = spec.espejo || b.modo === 'par' ? [false, true] : [false];
         for (const mirror of sides) {
-          const f = new Feature(b, spec, mirror, materials[spec.material]);
+          const f = new Feature(b, spec, mirror, materials);
           this.features.push(f);
-          b.featureMeshes.push(f.mesh);
-          this.body.add(f.mesh);
+          b.featureMeshes.push(...f.meshes);
+          this.body.add(...f.meshes);
         }
       }
     }

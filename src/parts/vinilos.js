@@ -8,7 +8,7 @@ import { cyl, pair, segBox, topAt, topSurface, sidePoint, sideNormal } from './u
 const V3 = THREE.Vector3;
 
 /** Franjas a lo largo del coche por arriba (saltan los cristales). */
-function stripes(xs, ancho) {
+export function stripes(xs, ancho) {
   return (s, m, car) => {
     const z0 = s.frente[4].z - 0.02, z1 = s.cola[4].z + 0.02, N = 70;
     const g = new THREE.Group();
@@ -25,7 +25,7 @@ function stripes(xs, ancho) {
 }
 
 /** Capó: de la punta del coche a la base del parabrisas. */
-function hood(s) {
+export function hood(s) {
   const z0 = s.frente[4].z, z1 = s.cab[0][1].z;
   return { z0, z1, largo: z0 - z1, w: s.frente[3].x };
 }
@@ -34,7 +34,7 @@ function hood(s) {
  * Polígono 2D (x, distancia hacia atrás desde la punta) tendido sobre el
  * capó, subdividido para que siga su curva.
  */
-function hoodDecal(car, s, pts, lift, mat) {
+export function hoodDecal(car, s, pts, lift, mat) {
   const h = hood(s);
   const geo = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, d]) => new THREE.Vector2(x, d))));
   const pos = geo.attributes.position;
