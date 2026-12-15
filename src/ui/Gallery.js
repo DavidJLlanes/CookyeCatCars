@@ -52,6 +52,14 @@ async function api(ruta, opciones = {}) {
   return datos;
 }
 
+/** Reacciones que se pueden poner (las mismas que acepta el servidor). */
+export const REACCIONES = ['😻', '🔥', '😂', '🤩'];
+
+// Autores que sigues: { perfil: { nombre, visto (fecha del último coche visto) } }
+const SIGUIENDO = 'cookyecatcars:siguiendo';
+const siguiendo = () => { try { return JSON.parse(localStorage.getItem(SIGUIENDO)) ?? {}; } catch { return {}; } };
+const guardarSiguiendo = (o) => localStorage.setItem(SIGUIENDO, JSON.stringify(o));
+
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Miniatura JPEG del coche en 3/4 (para la galería). */
@@ -91,6 +99,7 @@ export class Gallery {
           <button type="button" data-orden="recientes">Recientes</button>
           <button type="button" data-orden="votos">Más votados</button>
           <button type="button" data-act="mine">Mis coches</button>
+          <button type="button" data-act="following">Siguiendo <i class="badge" hidden></i></button>
           <input type="search" class="gallery-q" placeholder="Buscar por nombre o autor" maxlength="40">
           <select class="gallery-base" aria-label="Filtrar por base"><option value="">Todas las bases</option>${Object.entries(BASES).map(([k, b]) => `<option value="${k}">${esc(b.nombre)}</option>`).join('')}</select>
         </nav>
@@ -123,7 +132,13 @@ export class Gallery {
       this.showProfile(perfil, 'ti');
     };
     // «Ver todos» quita los filtros de autor y de reto.
-    this.filterEl.addEventListener('click', (e) => { if (e.target.closest('button')) { this.filtro.reto = null; this.showProfile('', ''); } });
+    this.filterEl.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.follow) return this.toggleFollow(b.dataset.follow, b.dataset.nombre);
+      this.filtro.reto = null; this.showProfile('', '');
+    });
+    el.querySelector('[data-act="following"]').onclick = () => this.showFollowing();
     const form = el.querySelector('form');
     form.autor.value = localStorage.getItem(AUTOR) ?? '';
     form.onsubmit = (e) => { e.preventDefault(); this.publish(form.autor.value, form.querySelector('button')); };
@@ -137,10 +152,11 @@ export class Gallery {
       if (!card) return;
       const act = e.target.closest('[data-act]')?.dataset.act;
       const id = card.dataset.id;
-      if (act === 'vote') this.vote(id, e.target.closest('button'));
+      if (act === 'vote') this.vote(id);
       else if (act === 'open') this.openCar(id);
       else if (act === 'share') this.share(id, card.querySelector('b')?.textContent);
       else if (act === 'report') this.report(id);
+      else if (act === 'react') this.react(id, e.target.closest('button'));
       else if (act === 'author') this.showProfile(e.target.closest('[data-perfil]').dataset.perfil, e.target.closest('[data-perfil]').textContent);
       else if (act === 'del') {
         // Borrar pide un segundo toque (sin diálogos del navegador).
@@ -170,6 +186,73 @@ export class Gallery {
     this.load(0);
     this.loadWeek();
     this.loadChallenge();
+    this.checkFollowing();
+  }
+
+  /** Pone o quita una reacción (😻🔥😂🤩) de un coche. */
+  async react(id, btn) {
+    try {
+      const r = await api(`galeria/${encodeURIComponent(id)}/reaccion`, { method: 'POST', body: JSON.stringify({ emoji: btn.dataset.emoji }) });
+      // Se recuerda en el dispositivo cuáles puso uno, para marcarlas.
+      const mias = JSON.parse(localStorage.getItem('cookyecatcars:reacciones') ?? '{}');
+      if (r.puesta) mias[`${id}${btn.dataset.emoji}`] = 1; else delete mias[`${id}${btn.dataset.emoji}`];
+      localStorage.setItem('cookyecatcars:reacciones', JSON.stringify(mias));
+      for (const card of this.el.querySelectorAll(`[data-id="${CSS.escape(id)}"]`)) {
+        card.querySelector('.reacts').outerHTML = this.reacts({ id, reacciones: r.reacciones });
+      }
+      if (r.puesta) sound.vote();
+    } catch (e) {
+      toast(e.message);
+    }
+  }
+
+  reacts(c) {
+    const mias = JSON.parse(localStorage.getItem('cookyecatcars:reacciones') ?? '{}');
+    return `<div class="reacts">${REACCIONES.map((e) => {
+      const n = c.reacciones?.[e] ?? 0;
+      return `<button type="button" data-act="react" data-emoji="${e}" class="${mias[`${c.id}${e}`] ? 'on' : ''}">${e}${n ? ` <i>${n}</i>` : ''}</button>`;
+    }).join('')}</div>`;
+  }
+
+  /** Seguir o dejar de seguir a un autor. */
+  toggleFollow(perfil, nombre) {
+    const s = siguiendo();
+    if (s[perfil]) { delete s[perfil]; toast(`Ya no sigues a ${nombre}`); }
+    else { s[perfil] = { nombre, visto: Date.now() }; toast(`Sigues a ${nombre}: verás sus coches nuevos en «Siguiendo»`); }
+    guardarSiguiendo(s);
+    this.showProfile(perfil, nombre);
+    this.checkFollowing();
+  }
+
+  /** Cuántos coches nuevos hay de los autores que sigues (sale en el botón). */
+  async checkFollowing() {
+    const s = siguiendo();
+    const perfiles = Object.keys(s);
+    const badge = this.el.querySelector('[data-act="following"] .badge');
+    badge.hidden = true;
+    if (!perfiles.length) return;
+    try {
+      const r = await api(`galeria?${new URLSearchParams({ orden: 'recientes', perfil: perfiles.join(',') })}`);
+      const nuevos = r.coches.filter((c) => c.fecha > (s[c.perfil]?.visto ?? 0)).length;
+      badge.textContent = nuevos;
+      badge.hidden = !nuevos;
+    } catch { /* sin servidor */ }
+  }
+
+  /** Coches de los autores que sigues. */
+  showFollowing() {
+    const s = siguiendo();
+    const perfiles = Object.keys(s);
+    if (!perfiles.length) return toast('Abre el perfil de un autor (toca su nombre) y pulsa «Seguir»');
+    this.filtro.reto = null;
+    this.filtro.perfil = perfiles.join(',');
+    this.orden = 'recientes';
+    this.filterEl.hidden = false;
+    this.filterEl.innerHTML = `Coches de quien sigues (${perfiles.length}) <button type="button" aria-label="Quitar filtro">✕ Ver todos</button>`;
+    this.load(0);
+    for (const p of perfiles) s[p].visto = Date.now();
+    guardarSiguiendo(s);
+    this.el.querySelector('[data-act="following"] .badge').hidden = true;
   }
 
   /** Reto de la semana (y el ganador del anterior). Sin servidor no se muestra. */
@@ -218,6 +301,7 @@ export class Gallery {
           ${c.origen ? `<span class="remix">🔁 Remezcla de «${esc(c.origen.nombre)}» (${esc(c.origen.autor)})</span>` : ''}
           ${this.admin ? `<span class="mod">${c.revision ? '🖼 Imagen por revisar · ' : c.oculto ? '🚫 Oculto · ' : ''}⚑ ${c.denuncias ?? 0} denuncias</span>` : ''}
         </div>
+        ${this.admin ? '' : this.reacts(c)}
         <div class="actions">
           ${this.admin
             ? `<button type="button" data-act="restore">Mostrar</button><button type="button" data-act="del" class="danger">Borrar</button>`
@@ -280,7 +364,7 @@ export class Gallery {
     }
   }
 
-  async vote(id, btn) {
+  async vote(id) {
     if (this.votados.has(id)) { toast('Ya has votado este coche'); return; }
     try {
       const r = await api(`galeria/${encodeURIComponent(id)}/voto`, { method: 'POST' });
@@ -316,7 +400,10 @@ export class Gallery {
   showProfile(perfil, nombre) {
     this.filtro.perfil = perfil;
     this.filterEl.hidden = !perfil;
-    this.filterEl.innerHTML = perfil ? `Coches de <b>${esc(nombre)}</b> <button type="button" aria-label="Quitar filtro">✕ Ver todos</button>` : '';
+    const sigo = !!siguiendo()[perfil];
+    this.filterEl.innerHTML = perfil ? `Coches de <b>${esc(nombre)}</b>
+      <button type="button" data-follow="${esc(perfil)}" data-nombre="${esc(nombre)}" class="${sigo ? '' : 'primary'}">${sigo ? '✓ Siguiendo' : '+ Seguir'}</button>
+      <button type="button" aria-label="Quitar filtro">✕ Ver todos</button>` : '';
     this.load(0);
   }
 
@@ -341,7 +428,7 @@ export class Gallery {
   // ---- Moderación: lista completa con denuncias, ocultar y borrar ----
 
   async openAdmin() {
-    let clave = sessionStorage.getItem(CLAVE);
+    const clave = sessionStorage.getItem(CLAVE);
     if (!clave) {
       this.grid.innerHTML = `<form class="gallery-key"><input type="password" name="k" placeholder="Clave de moderación" autocomplete="current-password"><button class="primary">Entrar</button></form>`;
       this.more.hidden = true;
@@ -359,7 +446,9 @@ export class Gallery {
       this.week.innerHTML = `<h3>🛡 Moderación</h3>
         <p class="gallery-totals">${t.coches ?? 0} coches · ${t.ocultos ?? 0} ocultos · ${t.votos ?? 0} votos</p>
         ${filas ? `<table class="gallery-stats"><tr><th>Semana del</th><th>Visitas</th><th>Publicados</th><th>Votos</th></tr>${filas}</table>` : ''}
-        <h3>Coches <small>ordenados por denuncias</small></h3>`;
+        ${this.adminUso(r.uso)}
+        ${this.adminErrores(r.errores)}
+        <h3>Coches <small>primero los que esperan revisión, luego por denuncias</small></h3>`;
       this.grid.innerHTML = r.coches.map((c) => this.card(c)).join('') || '<p class="msg">No hay coches.</p>';
       this.more.hidden = true;
     } catch (e) {
@@ -367,6 +456,23 @@ export class Gallery {
       toast(e.message);
       this.grid.innerHTML = '';
     }
+  }
+
+  /** Lo más usado: bases, piezas, escenarios y dibujos. */
+  adminUso(uso) {
+    if (!uso) return '';
+    const lista = (titulo, filas) => (filas?.length ? `<div><b>${titulo}</b><ol>${filas.map(([k, n]) => `<li>${esc(k)} <small>${n}</small></li>`).join('')}</ol></div>` : '');
+    const html = lista('Bases', uso.bases) + lista('Piezas', uso.piezas) + lista('Escenarios', uso.escenarios) + lista('Dibujos', uso.dibujos);
+    return html ? `<h3>📊 Lo más usado</h3><div class="gallery-uso">${html}</div>` : '';
+  }
+
+  /** Fallos de la app que han llegado de los dispositivos. */
+  adminErrores(errores) {
+    if (!errores?.length) return '<h3>🐞 Fallos de la app <small>ninguno</small></h3>';
+    const fecha = (t) => new Date(t).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
+    return `<h3>🐞 Fallos de la app <small>los últimos ${errores.length}</small></h3>
+      <table class="gallery-stats gallery-errors"><tr><th>Fallo</th><th>Veces</th><th>Último</th></tr>
+      ${errores.map((e) => `<tr><td><b>${esc(e.mensaje)}</b><br><small>${esc(e.donde)} · ${esc(e.version)} · ${esc(e.navegador)}</small></td><td>${e.veces}</td><td>${fecha(e.ultima)}</td></tr>`).join('')}</table>`;
   }
 
   async moderate(id, method, sufijo) {

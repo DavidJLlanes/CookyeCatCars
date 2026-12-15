@@ -70,7 +70,7 @@ export function ground(r, { radio = 48, colores = ['#7fae5a'], lomas = 1.2, llan
   const anillos = 14, seg = 40;
   const pos = [];
   const radios = Array.from({ length: anillos + 1 }, (_, i) => (radio * (i / anillos) ** 1.4));
-  const alt = radios.map((rr) => radios.map(() => 0));
+  const alt = radios.map(() => radios.map(() => 0));
   const h = (i, j) => {
     const rr = radios[i];
     if (rr <= llano) return 0;

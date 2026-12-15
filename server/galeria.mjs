@@ -14,11 +14,16 @@
 //   GET    /api/reto                                     reto de la semana (tema, participantes y
 //                                                        ganador del anterior). Publicar con
 //                                                        { reto: true } participa; ?reto=N filtra
+//   POST   /api/galeria/:id/reaccion                     { emoji } pone o quita una reacción
+//   POST   /api/error                                    fallo de la app en un dispositivo
+//   POST   /api/uso                                      bases, piezas y escenarios usados (anónimo)
+//          ?perfil=a,b,c                                 coches de varios autores (los que sigues)
 //   GET    /api/coche/:id                                página para compartir
 //                                                        (vista previa en redes) que
 //                                                        abre el coche en la app
 // Moderación (cabecera X-Clave):
-//   GET    /api/admin                                    todos, con denuncias y estadísticas
+//   GET    /api/admin                                    todos, con denuncias, estadísticas,
+//                                                        fallos de la app y uso de piezas
 //   POST   /api/galeria/:id/restaurar                    vuelve a mostrarlo
 //   DELETE /api/galeria/:id                              borrar
 //
@@ -48,6 +53,8 @@ const LIMITES = {
   publicarPorHora: 6, // por persona
   votosPorHora: 120,
   denunciasParaOcultar: 3,
+  errores: 200, // fallos distintos que se guardan
+  reacciones: ['😻', '🔥', '😂', '🤩'],
   semana: 7 * 24 * 3600 * 1000,
 };
 
@@ -68,6 +75,18 @@ const RETOS_POR_DEFECTO = [
   { tema: 'Monstruo de la montaña', texto: 'Ruedas enormes y suspensión por las nubes.' },
   { tema: 'Coche de carreras', texto: 'Dorsal, franjas y aerodinámica.' },
 ];
+// ---- Palabras no permitidas en nombres y autores ----
+// Se comparan palabras enteras, sin tildes y deshaciendo trucos como 4 → a.
+// Para añadir más sin tocar el código: un palabras.json en la carpeta de
+// datos con una lista (["palabra", …]); se suma a esta.
+
+const PALABRAS_POR_DEFECTO = [
+  'puta', 'puto', 'putas', 'putos', 'mierda', 'cabron', 'cabrona', 'gilipollas', 'subnormal', 'imbecil',
+  'idiota', 'polla', 'pollas', 'coño', 'joder', 'follar', 'maricon', 'marica', 'zorra',
+  'nazi', 'nazis', 'hitler', 'pene', 'culo', 'tetas', 'porno', 'retrasado', 'mongolo',
+  'fuck', 'fucking', 'shit', 'bitch', 'cunt', 'dick', 'pussy', 'nigger', 'nigga', 'faggot', 'whore', 'slut', 'porn', 'sex',
+];
+
 // Lunes 1 de enero de 2024 (UTC): la semana 0 de los retos.
 const LUNES0 = Date.UTC(2024, 0, 1);
 
@@ -96,10 +115,40 @@ function guardar(nombre, datos) {
 }
 
 let indice = leer('indice.json', []); // [{ id, nombre, autor, base, fecha, votos }]
-let votos = leer('votos.json', {}); // { id: { persona: fecha } }
-let denuncias = leer('denuncias.json', {}); // { id: { persona: fecha } }
-let estadisticas = leer('estadisticas.json', {}); // { 'AAAA-MM-DD': { visitas, publicados, votos } }
+const votos = leer('votos.json', {}); // { id: { persona: fecha } }
+const denuncias = leer('denuncias.json', {}); // { id: { persona: fecha } }
+const estadisticas = leer('estadisticas.json', {}); // { 'AAAA-MM-DD': { visitas, publicados, votos } }
+const reacciones = leer('reacciones.json', {}); // { id: { emoji: { persona: fecha } } }
+let errores = leer('errores.json', []); // [{ mensaje, donde, version, veces, primera, ultima }]
+const uso = leer('uso.json', { bases: {}, piezas: {}, escenarios: {}, dibujos: {} });
 const visibles = () => indice.filter((c) => !c.oculto);
+const PALABRAS = new Set([...PALABRAS_POR_DEFECTO, ...(leer('palabras.json', []) ?? [])].map((p) => limpiarPalabra(String(p))));
+
+function limpiarPalabra(t) {
+  return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4|@/g, 'a').replace(/5|\$/g, 's').replace(/7/g, 't');
+}
+
+/** ¿El texto lleva alguna palabra no permitida? */
+function malsonante(t) {
+  const limpio = limpiarPalabra(String(t ?? ''));
+  const palabras = limpio.split(/[^a-zñ]+/).filter(Boolean);
+  // También juntando letras sueltas: «p u t a».
+  const junto = limpio.replace(/[^a-zñ]/g, '');
+  return palabras.some((p) => PALABRAS.has(p)) || (junto.length <= 12 && PALABRAS.has(junto));
+}
+
+/** Guarda lo pendiente de los contadores (como mucho cada 10 s). */
+let guardarUso = null;
+function guardarLuego() {
+  guardarUso ??= setTimeout(() => { guardarUso = null; guardar('uso.json', uso); guardar('errores.json', errores); }, 10000);
+}
+
+/** Resumen de reacciones de un coche: { emoji: número }. */
+const cuentaReacciones = (id) => Object.fromEntries(Object.entries(reacciones[id] ?? {}).map(([e, p]) => [e, Object.keys(p).length]).filter(([, n]) => n));
+
+/** Lo más usado de cada tipo (para la moderación). */
+const top = (o, n = 12) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n);
 const RETOS = (() => { const r = leer('retos.json', null); return Array.isArray(r) && r.length ? r : RETOS_POR_DEFECTO; })();
 const semanaReto = (t = Date.now()) => Math.floor((t - LUNES0) / (7 * 24 * 3600 * 1000));
 
@@ -135,7 +184,7 @@ function resumenSemanas() {
 /** Perfil público de un autor: resumen de su código secreto (no se puede suplantar sin el código). */
 const perfilDe = (autorId) => crypto.createHash('sha256').update(`perfil:${autorId}`).digest('hex').slice(0, 12);
 const normal = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const publico = ({ denuncias: _d, oculto: _o, ...c }) => c;
+const publico = ({ denuncias: _d, oculto: _o, ...c }) => ({ ...c, reacciones: cuentaReacciones(c.id) });
 
 // ---- Utilidades HTTP ----
 
@@ -189,6 +238,7 @@ function permitido(tipo, quien, max) {
 }
 setInterval(() => cuentas.clear(), 6 * 3600 * 1000).unref();
 
+// eslint-disable-next-line no-control-regex -- se quitan a propósito los caracteres de control
 const texto = (v, max) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, max);
 const nuevoId = () => crypto.randomBytes(6).toString('base64url');
 const valido = (id) => /^[A-Za-z0-9_-]{6,16}$/.test(id);
@@ -260,6 +310,33 @@ async function atender(req, res) {
     });
   }
 
+  if (req.method === 'POST' && partes[1] === 'error') {
+    const quien = persona(req);
+    if (!permitido('error', quien, 20)) return responder(res, 200, { ok: true });
+    const b = await leerCuerpo(req);
+    const e = { mensaje: texto(b.mensaje, 300), donde: texto(b.donde, 200), version: texto(b.version, 40), navegador: texto(b.navegador, 60) };
+    if (!e.mensaje) return error(res, 400, 'Sin mensaje');
+    const igual = errores.find((x) => x.mensaje === e.mensaje && x.donde === e.donde && x.version === e.version);
+    if (igual) { igual.veces++; igual.ultima = Date.now(); }
+    else errores.unshift({ ...e, veces: 1, primera: Date.now(), ultima: Date.now() });
+    errores = errores.slice(0, LIMITES.errores);
+    guardarLuego();
+    return responder(res, 200, { ok: true });
+  }
+
+  if (req.method === 'POST' && partes[1] === 'uso') {
+    const quien = persona(req);
+    if (!permitido('uso', quien, 10)) return responder(res, 200, { ok: true });
+    const b = await leerCuerpo(req);
+    const sumar = (tipo, k) => { k = texto(k, 40); if (k) uso[tipo][k] = (uso[tipo][k] ?? 0) + 1; };
+    sumar('bases', b.base);
+    sumar('escenarios', b.escenario);
+    sumar('dibujos', b.dibujo);
+    for (const p of (Array.isArray(b.piezas) ? b.piezas : []).slice(0, 60)) sumar('piezas', p);
+    guardarLuego();
+    return responder(res, 200, { ok: true });
+  }
+
   if (req.method === 'POST' && partes[1] === 'visita') {
     if (permitido('visita', persona(req), 30)) contar('visitas');
     return responder(res, 200, { ok: true });
@@ -273,7 +350,11 @@ async function atender(req, res) {
   if (partes[1] === 'admin') {
     if (!esAdmin(req)) return error(res, 403, 'Clave incorrecta');
     const totales = { coches: indice.length, ocultos: indice.filter((c) => c.oculto).length, votos: indice.reduce((a, c) => a + c.votos, 0) };
-    return responder(res, 200, { coches: [...indice].sort((a, b) => (b.denuncias ?? 0) - (a.denuncias ?? 0) || b.fecha - a.fecha), totales, semanas: resumenSemanas() });
+    return responder(res, 200, {
+      coches: [...indice].sort((a, b) => (b.revision ? 1 : 0) - (a.revision ? 1 : 0) || (b.denuncias ?? 0) - (a.denuncias ?? 0) || b.fecha - a.fecha),
+      totales, semanas: resumenSemanas(), errores: errores.slice(0, 30),
+      uso: { bases: top(uso.bases), piezas: top(uso.piezas, 20), escenarios: top(uso.escenarios), dibujos: top(uso.dibujos) },
+    });
   }
 
   if (partes[1] !== 'galeria') return error(res, 404, 'No existe');
@@ -284,12 +365,12 @@ async function atender(req, res) {
     const pagina = Math.max(0, Number(url.searchParams.get('pagina')) || 0);
     const q = normal(url.searchParams.get('q')).trim();
     const base = url.searchParams.get('base');
-    const perfil = url.searchParams.get('perfil');
+    const perfiles = new Set((url.searchParams.get('perfil') ?? '').split(',').filter(Boolean).slice(0, 50));
     const enReto = url.searchParams.has('reto') ? Number(url.searchParams.get('reto')) : null;
     const lista = visibles()
       .filter((c) => !q || normal(c.nombre).includes(q) || normal(c.autor).includes(q))
       .filter((c) => !base || c.base === base)
-      .filter((c) => !perfil || c.perfil === perfil)
+      .filter((c) => !perfiles.size || perfiles.has(c.perfil))
       .filter((c) => enReto === null || c.reto === enReto)
       .sort(orden === 'votos' ? (a, b) => b.votos - a.votos || b.fecha - a.fecha : (a, b) => b.fecha - a.fecha);
     const n = LIMITES.porPagina;
@@ -305,6 +386,7 @@ async function atender(req, res) {
     if (JSON.stringify(diseno).length > LIMITES.diseno) return error(res, 413, 'El diseño es demasiado grande');
     const foto = String(b.foto ?? '');
     if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(foto) || foto.length > LIMITES.foto) return error(res, 400, 'La foto no es válida');
+    if (malsonante(b.nombre) || malsonante(b.autor)) return error(res, 400, 'Ese nombre no está permitido. Prueba con otro.');
     const coche = {
       id: nuevoId(),
       nombre: texto(b.nombre, 40) || 'Sin nombre',
@@ -373,6 +455,20 @@ async function atender(req, res) {
     return res.end(img);
   }
 
+  if (req.method === 'POST' && partes[3] === 'reaccion') {
+    const quien = persona(req);
+    if (!permitido('reaccionar', quien, LIMITES.votosPorHora)) return error(res, 429, 'Demasiadas reacciones seguidas');
+    const b = await leerCuerpo(req);
+    if (!LIMITES.reacciones.includes(b.emoji)) return error(res, 400, 'Reacción no válida');
+    reacciones[id] ??= {};
+    reacciones[id][b.emoji] ??= {};
+    const puesta = !reacciones[id][b.emoji][quien];
+    if (puesta) reacciones[id][b.emoji][quien] = Date.now();
+    else delete reacciones[id][b.emoji][quien];
+    guardar('reacciones.json', reacciones);
+    return responder(res, 200, { reacciones: cuentaReacciones(id), puesta });
+  }
+
   if (req.method === 'POST' && partes[3] === 'voto') {
     const quien = persona(req);
     if (!permitido('votar', quien, LIMITES.votosPorHora)) return error(res, 429, 'Demasiados votos seguidos');
@@ -391,7 +487,9 @@ async function atender(req, res) {
     indice = indice.filter((c) => c.id !== id);
     delete votos[id];
     delete denuncias[id];
+    delete reacciones[id];
     guardar('denuncias.json', denuncias);
+    guardar('reacciones.json', reacciones);
     fs.rmSync(path.join(COCHES, `${id}.json`), { force: true });
     guardar('indice.json', indice);
     guardar('votos.json', votos);
@@ -403,7 +501,12 @@ async function atender(req, res) {
 
 // Al parar el servicio, guarda los contadores pendientes.
 for (const sig of ['SIGTERM', 'SIGINT']) {
-  process.on(sig, () => { guardar('estadisticas.json', estadisticas); process.exit(0); });
+  process.on(sig, () => {
+    guardar('estadisticas.json', estadisticas);
+    guardar('uso.json', uso);
+    guardar('errores.json', errores);
+    process.exit(0);
+  });
 }
 
 http.createServer((req, res) => {

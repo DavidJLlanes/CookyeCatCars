@@ -14,7 +14,7 @@ import { History } from './editor/History.js';
 import { Picker } from './editor/Picker.js';
 import { STICKER_DEFAULT } from './car/stickers.js';
 import { ModularCar as StockCar } from './car/Car.js';
-import { serialize, deserialize, enableAutosave, loadLocal, UI_ONLY } from './io/design.js';
+import { deserialize, enableAutosave, loadLocal, UI_ONLY } from './io/design.js';
 import { readSharedDesign } from './io/share.js';
 import { Panel } from './ui/Panel.js';
 import { Toolbar } from './ui/Toolbar.js';
@@ -22,7 +22,11 @@ import { InfoBox } from './ui/InfoBox.js';
 import { Tutorial } from './ui/Tutorial.js';
 import { TUTORIAL } from './ui/tutorialSteps.js';
 import { HistoryStrip } from './ui/HistoryStrip.js';
+import { PartPicker } from './ui/PartPicker.js';
+import { MobileTabs } from './ui/MobileTabs.js';
+import { shouldWelcome } from './ui/welcomeCheck.js';
 import { lazy } from './core/lazy.js';
+import { startQuality } from './core/quality.js';
 import { countVisit } from './io/visit.js';
 import { DEFAULT_ESCENARIO } from './scenes/index.js';
 
@@ -87,21 +91,27 @@ export class App {
     this.design = structuredClone(DEFAULT_DESIGN);
     this.materials = createMaterials();
     this.viewport = new Viewport(viewportEl);
+    // Calidad de imagen según el dispositivo (core/quality.js).
+    startQuality(this.viewport, (q) => toast(q === 'baja' ? 'Calidad baja para ir más fluido (cámbiala en Escena)' : 'Calidad media para ir más fluido'));
     this.car = null;
     this.handles = new Handles(this);
     this.picker = new Picker(this);
     this.stickerTemplate = { ...STICKER_DEFAULT }; // la próxima pegatina (la edita el panel)
 
     this.loadBase(this.design.base);
-    this.load(loadLocal());
+    const guardado = loadLocal();
+    this.hadSavedDesign = !!guardado;
+    this.load(guardado);
     this.history = new History(this);
     this.panel = new Panel(this);
+    if (device.compact) this.mobileTabs = new MobileTabs(this); // pestañas grandes abajo
     this.info = new InfoBox(this, infoEl);
     this.tutorial = new Tutorial(TUTORIAL);
     // Conducir y la galería se descargan la primera vez que se usan (core/lazy.js).
     this.drive = null;
     this.gallery = null;
     this.loadDrive = lazy(() => import('./drive/Drive.js').then(({ Drive }) => (this.drive = new Drive(this))));
+    this.partPicker = new PartPicker(this);
     this.garage = null;
     this.loadGarage = lazy(() => import('./garage/Garage.js').then(({ Garage }) => (this.garage = new Garage(this))));
     this.loadGallery = lazy(() => import('./ui/Gallery.js').then(({ Gallery }) => (this.gallery = new Gallery(this))));
@@ -114,7 +124,11 @@ export class App {
     });
     enableAutosave(this);
     this.viewport.start();
-    this.tutorial.maybeShow();
+    // La primera vez: primer coche guiado y luego el tutorial (ui/Welcome.js).
+    if (shouldWelcome(this.hadSavedDesign)) {
+      import('./ui/Welcome.js').then(({ Welcome }) => new Welcome(this, () => this.tutorial.maybeShow()))
+        .catch(() => this.tutorial.maybeShow());
+    } else this.tutorial.maybeShow();
 
     // Un enlace compartido (#d=…) tiene prioridad sobre el diseño autoguardado.
     readSharedDesign().then((data) => {

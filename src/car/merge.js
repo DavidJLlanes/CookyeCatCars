@@ -16,7 +16,7 @@ export function mergeByMaterial(obj) {
   obj.traverse((o) => {
     if (!o.isMesh || !o.visible) return;
     if (keep(o)) { loose.push(o); return; }
-    let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
     if (!g.attributes.normal) g.computeVertexNormals();
     g.applyMatrix4(o.matrixWorld);

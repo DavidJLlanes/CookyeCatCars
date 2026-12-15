@@ -186,7 +186,7 @@ prueba('copia de seguridad: guardar y recuperar', async ({ page, app }) => {
   const [dl] = await Promise.all([page.waitForEvent('download'), boton(page, '📦 Copia')]);
   const archivo = path.join(os.tmpdir(), `copia-${Date.now()}.json`);
   await dl.saveAs(archivo);
-  await app((a) => localStorage.removeItem('cookyecatcars:garaje'));
+  await app(() => localStorage.removeItem('cookyecatcars:garaje'));
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), boton(page, '📥 Recuperar')]);
   await fc.setFiles(archivo);
   await page.waitForTimeout(400);
@@ -212,6 +212,15 @@ prueba('exportar GLB y STL', async ({ page }) => {
     const [dl] = await Promise.all([page.waitForEvent('download'), boton(page, que)]);
     cierto(dl.suggestedFilename().endsWith(que), `no se descargó el ${que}`);
   }
+});
+
+prueba('realidad aumentada: el coche se exporta a USDZ', async ({ app }) => {
+  const r = await app(async (a) => {
+    const { exportUSDZ } = await a.modules.loadAR();
+    const blob = await exportUSDZ(a);
+    return { tam: blob.size, visible: a.handles.group.visible === a.design.verPuntos };
+  });
+  cierto(r.tam > 5000, `USDZ demasiado pequeño (${r.tam} bytes)`);
 });
 
 prueba('conducir: entrar y salir', async ({ app }) => {
@@ -246,6 +255,88 @@ prueba('galería: publicar, votar, reto e imagen en revisión', async ({ app }) 
   igual([r.participantes, r.enReto], [1, 1], 'participantes del reto');
   igual(r.revision, 'imagen', 'la imagen propia no pasó a revisión');
   igual(r.visibles, false, 'un coche con imagen sin revisar se ve en la lista');
+});
+
+prueba('colores que combinan', async ({ app }) => {
+  const r = await app((a) => {
+    a.design.color = '#d21f26';
+    const b = [...document.querySelectorAll('.lil-gui button')].find((x) => x.textContent.includes('Colores que combinan'));
+    b.click(); const uno = a.design.colorVinilo;
+    b.click(); const dos = a.design.colorVinilo;
+    return { uno, dos, hex: /^#[0-9a-f]{6}$/.test(uno) };
+  });
+  cierto(r.hex, `color no válido (${r.uno})`);
+  cierto(r.uno !== r.dos, 'el segundo toque no cambia de esquema');
+});
+
+prueba('piezas con miniaturas', async ({ page, app }) => {
+  await app((a) => a.partPicker.open('aleron'));
+  await page.waitForFunction(() => document.querySelectorAll('.pp-img img').length >= 3, null, { timeout: 30000 });
+  const r = await app((a) => {
+    const boton = [...document.querySelectorAll('.pp-grid [data-v]')].find((b) => !['serie', 'ninguna'].includes(b.dataset.v));
+    boton.click();
+    const puesta = a.design.piezas.aleron;
+    a.partPicker.close();
+    return { puesta, v: boton.dataset.v };
+  });
+  igual(r.puesta, r.v, 'la pieza elegida en la cuadrícula');
+});
+
+prueba('calidad de imagen', async ({ app }) => {
+  const r = await app((a) => {
+    a.viewport.setQuality('baja');
+    const baja = [a.viewport.renderer.shadowMap.enabled, a.viewport.quality];
+    a.viewport.setQuality('alta');
+    return { baja, alta: a.viewport.renderer.shadowMap.enabled };
+  });
+  igual(r.baja, [false, 'baja'], 'calidad baja sin sombras');
+  cierto(r.alta, 'calidad alta con sombras');
+});
+
+prueba('galería: reacciones, seguir autores, fallos, uso y palabras feas', async ({ app }) => {
+  const r = await app(async (a) => {
+    const api = (ruta, o = {}) => fetch(`api/${ruta}`, { headers: { 'Content-Type': 'application/json' }, ...o }).then(async (x) => ({ status: x.status, ...(await x.json()) }));
+    const foto = a.viewport.canvas.toDataURL('image/jpeg', 0.5);
+    const diseno = a.modules.serialize(a); diseno.ajustes.pegatinas = [];
+    const pub = (extra) => api('galeria', { method: 'POST', body: JSON.stringify({ diseno, foto, ...extra }) });
+    const c1 = await pub({ nombre: 'Uno', autor: 'Ana', autorId: 'autor-prueba-uno-123' });
+    const c2 = await pub({ nombre: 'Dos', autor: 'Luis', autorId: 'autor-prueba-dos-456' });
+    const feo = await pub({ nombre: 'Coche de m1erda', autor: 'X' });
+    const re1 = await api(`galeria/${c1.id}/reaccion`, { method: 'POST', body: JSON.stringify({ emoji: '🔥' }) });
+    const re2 = await api(`galeria/${c1.id}/reaccion`, { method: 'POST', body: JSON.stringify({ emoji: '🔥' }) });
+    const dos = await api(`galeria?perfil=${c1.perfil},${c2.perfil}`);
+    await api('error', { method: 'POST', body: JSON.stringify({ mensaje: 'Fallo de prueba', donde: 'x.js:1:1', version: 't' }) });
+    await api('uso', { method: 'POST', body: JSON.stringify({ base: 'kart', piezas: ['aleron:gt'], escenario: 'luna', dibujo: 'tigre' }) });
+    await new Promise((res) => setTimeout(res, 50));
+    const adm = await fetch('api/admin', { headers: { 'X-Clave': 'pruebas' } }).then((x) => x.json());
+    return {
+      reaccion: [re1.reacciones['🔥'], re2.reacciones['🔥'] ?? 0], seguir: dos.coches.length, feo: feo.status,
+      fallo: adm.errores.some((e) => e.mensaje === 'Fallo de prueba'), uso: adm.uso.bases.some(([k]) => k === 'kart'),
+    };
+  });
+  igual(r.reaccion, [1, 0], 'poner y quitar la reacción');
+  igual(r.seguir, 2, 'coches de varios autores');
+  igual(r.feo, 400, 'un nombre con palabrota se rechaza');
+  cierto(r.fallo, 'el fallo no llegó a la moderación');
+  cierto(r.uso, 'el uso no llegó a la moderación');
+});
+
+prueba('primer coche guiado', async ({ page }) => {
+  const ctx = page.context();
+  const p = await ctx.browser().newPage();
+  await p.goto(page.url());
+  await p.evaluate(() => { localStorage.removeItem('cookyecatcars:guia'); localStorage.removeItem('cookyecatcars:modular'); });
+  await p.reload();
+  await p.waitForSelector('.wl-card [data-base="kart"]', { timeout: 30000 });
+  await p.click('.wl-card [data-base="kart"]');
+  await p.click('.wl-card [data-estilo="gato"]');
+  await p.click('.wl-card [data-act="next"]');
+  await p.click('.wl-card [data-escenario="playa"]');
+  await p.fill('.wl-card input', 'Gatito veloz');
+  await p.click('.wl-card [data-act="done"]');
+  const r = await p.evaluate(() => [window.cookyecat.design.base, window.cookyecat.design.escenario, window.cookyecat.design.nombre, !!document.querySelector('.welcome')]);
+  await p.close();
+  igual(r, ['kart', 'playa', 'Gatito veloz', false], 'coche de la guía');
 });
 
 // ---- Arranque ----
@@ -303,7 +394,11 @@ try {
   await esperarPuerto(`http://127.0.0.1:${PUERTO_APP}/`);
   const browser = await navegador();
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, acceptDownloads: true });
-  await ctx.addInitScript(() => localStorage.setItem('cookyecatcars:tutorialModular', '1'));
+  await ctx.addInitScript(() => {
+    localStorage.setItem('cookyecatcars:tutorialModular', '1');
+    localStorage.setItem('cookyecatcars:guia', '1');
+    localStorage.setItem('cookyecatcars:calidad', 'alta');
+  });
   const page = await ctx.newPage();
   let errores = [];
   page.on('pageerror', (e) => errores.push(String(e)));

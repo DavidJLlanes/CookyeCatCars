@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  rng, mat, glow, box, cyl, cone, ball, mesh, at, group, ground, scatter, ring,
+  mat, glow, box, cyl, cone, ball, mesh, at, group, ground, scatter, ring,
   tree, pine, rock, mountain, building, lamp, cactus, palm, fence, tires, flag,
   anima, clouds, snow, windmill, pos,
 } from './kit.js';
@@ -98,7 +98,7 @@ export const ESCENARIOS = {
       scatter(r, 22, 8, 34, (rr) => cactus(rr)),
       scatter(r, 12, 8, 30, (rr) => rock(rr, '#b9774a')),
       ring(5, 42, () => group(cyl(6, 8, 9, 6, mat('#c26a3c'), [0, 4.5, 0]), cyl(6.2, 6, 0.8, 6, mat('#a8552d'), [0, 9.2, 0])), 0.4),
-      scatter(r, 5, 12, 20, (rr) => group(ball(0.5, mat('#c9a165'), [0, 0.5, 0]), ball(0.4, mat('#b8915a'), [0.5, 0.35, 0.2]))),
+      scatter(r, 5, 12, 20, () => group(ball(0.5, mat('#c9a165'), [0, 0.5, 0]), ball(0.4, mat('#b8915a'), [0.5, 0.35, 0.2]))),
       // Matojos rodando con el viento
       ...[0, 1, 2].map((i) => anima(group(ball(0.45, mat('#a8844f'), [0, 0, 0], 1)), (o, t) => {
         const k = ((t * 0.05 + i / 3) % 1);
@@ -118,7 +118,7 @@ export const ESCENARIOS = {
       ground(r, { colores: ['#f4f7fb', '#e8eef5', '#dfe7f0'], lomas: 2.2 }),
       scatter(r, 45, 9, 36, (rr) => pine(rr, true)),
       ring(7, 46, () => mountain(r)),
-      scatter(r, 6, 7, 14, (rr) => group(ball(0.45, mat('#ffffff'), [0, 0.45, 0]), ball(0.32, mat('#ffffff'), [0, 1.05, 0]), ball(0.24, mat('#ffffff'), [0, 1.5, 0]), cone(0.06, 0.25, 5, mat('#ff7a00'), [0, 1.5, 0.3], [Math.PI / 2, 0, 0]))),
+      scatter(r, 6, 7, 14, () => group(ball(0.45, mat('#ffffff'), [0, 0.45, 0]), ball(0.32, mat('#ffffff'), [0, 1.05, 0]), ball(0.24, mat('#ffffff'), [0, 1.5, 0]), cone(0.06, 0.25, 5, mat('#ff7a00'), [0, 1.5, 0.3], [Math.PI / 2, 0, 0]))),
       snow(r),
       clouds(r, { n: 6, color: '#eef2f7' }),
     ),
@@ -197,7 +197,7 @@ export const ESCENARIOS = {
       // Granero
       at(group(box(7, 4.5, 9, mat('#b8342c'), [0, 2.25, 0]), mesh(new THREE.CylinderGeometry(5.2, 5.2, 9.2, 3), mat('#5b6069'), [0, 4.5, 0], [Math.PI / 2, 0, Math.PI / 2]), box(2.6, 3.2, 0.1, mat('#f4f4f0'), [0, 1.6, 4.55]), box(2.2, 2.8, 0.12, mat('#8c2a24'), [0, 1.5, 4.57])), -10, -11, 0.5),
       ring(16, 12, () => fence(4.4)),
-      scatter(r, 10, 14, 28, (rr) => group(cyl(0.7, 0.7, 1.1, 8, mat('#e3c26a'), [0, 0.7, 0], [Math.PI / 2, 0, 0]))),
+      scatter(r, 10, 14, 28, () => group(cyl(0.7, 0.7, 1.1, 8, mat('#e3c26a'), [0, 0.7, 0], [Math.PI / 2, 0, 0]))),
       scatter(r, 14, 16, 40, (rr) => tree(rr)),
       at(group(cyl(0.9, 0.9, 6, 8, mat('#c9cdd4', { metalness: 0.5, roughness: 0.4 }), [0, 3, 0]), cone(1.0, 1.2, 8, mat('#9aa1ab'), [0, 6.6, 0])), -15, -4),
       at(windmill(), 14, -14, -0.6),

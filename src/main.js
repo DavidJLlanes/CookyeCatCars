@@ -4,7 +4,12 @@ import { BASES } from './bases/index.js';
 import { readImage, stickerAt } from './car/stickers.js';
 import { misDisenos } from './io/myDesigns.js';
 import { serialize } from './io/design.js';
+import { startErrorReports } from './core/errors.js';
+import { startUpdateCheck } from './core/updates.js';
+import { startUsageStats } from './io/usage.js';
 import './styles/main.css';
+
+startErrorReports(); // lo primero: así también avisa si falla al arrancar
 
 // Editor modular low-poly (página principal).
 const app = new App({
@@ -15,7 +20,9 @@ const app = new App({
 // Acceso desde la consola del navegador, útil para depurar; las pruebas
 // (tests/run.mjs) usan también estos módulos.
 window.cookyecat = app;
-app.modules = { Box3, BASES, stickers: { readImage, stickerAt }, misDisenos, serialize };
+startUpdateCheck();
+startUsageStats(app);
+app.modules = { loadAR: () => import('./ar/AR.js'), Box3, BASES, stickers: { readImage, stickerAt }, misDisenos, serialize };
 
 // App instalable y sin conexión (public/sw.js). Solo en la versión publicada:
 // en desarrollo la caché estorbaría.

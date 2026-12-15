@@ -5,6 +5,7 @@ import { ENVIRONMENTS, DEFAULT_ENVIRONMENT } from './environments.js';
 import { studioEnvironment, gradientBackground, radialTexture } from './studio.js';
 import { sky as skyTexture, rng } from '../scenes/kit.js';
 import { device } from './device.js';
+import { CALIDADES } from './quality.js';
 import { ESCENARIOS, HORAS } from '../scenes/index.js';
 import { mergeByMaterial } from '../car/merge.js';
 
@@ -209,6 +210,30 @@ export class Viewport {
     this.applySceneryLook();
   }
 
+  /** Calidad de imagen (ver core/quality.js): resolución, sombras y reflejo. */
+  setQuality(key) {
+    const q = CALIDADES[key]?.resolucion ? CALIDADES[key] : CALIDADES.alta;
+    this.quality = CALIDADES[key]?.resolucion ? key : 'alta';
+    const { renderer, sun } = this;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, q.resolucion));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = q.sombras > 0;
+    if (q.sombras && sun.shadow.mapSize.x !== q.sombras) {
+      sun.shadow.mapSize.setScalar(q.sombras);
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+    }
+    // Los materiales tienen que saber que las sombras han cambiado.
+    this.scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
+    if (this.reflejo !== q.reflejo) {
+      this.reflejo = q.reflejo;
+      const key0 = this.envKey;
+      this.envKey = null;
+      this.setEnvironment(key0); // rehace el suelo con o sin espejo
+    }
+    this.applySceneryLook();
+  }
+
   /** Hora del día del escenario (ver HORAS en scenes/index.js). */
   setHour(key) {
     this.hora = HORAS[key] ? key : 'auto';
@@ -233,7 +258,7 @@ export class Viewport {
     const g = this.scenery?.visible ? this.scenery : null;
     const spec = g?.userData.spec;
     const e = ENVIRONMENTS[this.envKey];
-    if (this.reflector) this.reflector.visible = !g;
+    if (this.reflector) this.reflector.visible = !g && this.reflejo !== false;
     this.disc.visible = !g;
     this.ground.visible = !g; // el escenario recibe las sombras él mismo
     const hora = spec && !spec.horaFija && this.hora !== 'auto' ? HORAS[this.hora] : null;
@@ -340,7 +365,7 @@ export class Viewport {
     this.blob.material.opacity = 0.35 + e.sombra * 0.5;
     this.floorMat.color.set(e.suelo.color);
     this.floorMat.alphaMap?.dispose();
-    this.floorMat.alphaMap = this.floorAlpha(this.reflector ? e.suelo.reflejo : 0);
+    this.floorMat.alphaMap = this.floorAlpha(this.reflector && this.reflejo !== false ? e.suelo.reflejo : 0);
     this.floorMat.needsUpdate = true;
     const visible = this.grid?.visible ?? false;
     if (this.grid) {

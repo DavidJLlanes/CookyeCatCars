@@ -52,7 +52,6 @@ function spoked(n, { a = 0.16, giro = 0, torsion = 0, r0 = 0.12, buje = 0.16, ma
 const own = {};
 const ownMat = (k, color, extra) => (own[k] ??= new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.3, ...extra }));
 const oro = () => ownMat('oro', '#e2b33c', { metalness: 0.75 });
-const negro = () => ownMat('negro', '#18191c', { roughness: 0.45, metalness: 0.3 });
 const acero = () => ownMat('acero', '#8d929b', { metalness: 0.5, roughness: 0.4 });
 const grafito = () => ownMat('grafito', '#5a5e66', { metalness: 0.6, roughness: 0.35 });
 const blanco = () => ownMat('blanco', '#f4f4f0', { roughness: 0.5 });

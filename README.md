@@ -13,7 +13,10 @@ arrastrando puntos, le pones piezas y lo pintas.
   en espejo y cada punto tiene un límite, así que la forma no se rompe.
   Quita *Simetría* (Forma) para mover cada lado por separado; *Igualar los
   dos lados* lo deshace. Las piezas se doblan solas para seguir a cada lado.
-- **Piezas**: cada hueco (ranura) admite una pieza: paragolpes, alerón,
+- **Primera vez**: un asistente de tres pasos (base, estilo, nombre y
+  escenario) y luego el tutorial.
+- **Piezas**: *🧩 Elegir viendo las piezas* enseña una miniatura de cada
+  pieza hecha con tu coche y tus colores. Cada hueco (ranura) admite una pieza: paragolpes, alerón,
   escape, techo, capó, luces, snorkel, vinilos, neón, piezas de fantasía…
   La nueva sustituye a la anterior y a la de serie. Si choca con otra pieza
   que ocupa el mismo sitio (por ejemplo una baca y unas orejas en el techo),
@@ -34,6 +37,8 @@ arrastrando puntos, le pones piezas y lo pintas.
 - **🃏 Tarjeta coleccionable** (Fotos): PNG con foto, estadísticas y rareza.
 - **Pintura**: color, acabado, techo bicolor, plásticos, lunas, aletas y
   paragolpes en su propio color, color de vinilos y número del dorsal.
+  *🎨 Colores que combinan* propone techo, plásticos, llantas, vinilos y
+  dibujo a partir del color de la carrocería (cada toque, otro esquema).
   Dibujos: camuflaje, fibra de carbono, degradado, cuadros, lunares, rayas y
   tigre, con su color y tamaño.
 - **Ruedas y suspensión**: altura, ruedas delanteras giradas e inclinación
@@ -46,6 +51,8 @@ arrastrando puntos, le pones piezas y lo pintas.
   escaparate, giro automático y focos de colores.
 - **🅿️ Garaje 3D** (tecla **G**, o en Guardar y compartir): tus coches de
   *Mis diseños* aparcados juntos, con foto de grupo. Toca un nombre para abrirlo.
+- **📱 Realidad aumentada** (Fotos): el coche en tu salón, en tamaño real o
+  de juguete. iPhone/iPad con AR Quick Look; Android con Chrome (WebXR).
 - **Fotos**: encuadres preparados, fondo transparente, marco con el nombre
   del coche y tres tamaños.
 - **🏁 Conducir** (tecla **C**): da vueltas a un circuito con tu coche.
@@ -55,6 +62,8 @@ arrastrando puntos, le pones piezas y lo pintas.
   remézclalo (sale como «Remezcla de…»), denuncia lo inadecuado y mira el
   coche de la semana. Busca por nombre o base, filtra *Mis coches* o los de
   un autor, y el moderador ve visitas y publicaciones por semana. Cada
+  coche admite reacciones (😻🔥😂🤩) y puedes **seguir** a un autor (en su
+  perfil): en *Siguiendo* salen sus coches y cuántos nuevos hay. Cada
   semana hay un **reto** con tema: al publicar puedes participar, y el más
   votado gana (sale en la galería la semana siguiente). Necesita el servidor de la galería (ver abajo).
 - **Sonido**: motor al conducir y efectos al poner piezas (se quita en Escena).
@@ -65,7 +74,12 @@ arrastrando puntos, le pones piezas y lo pintas.
   para compartir (el diseño va dentro del enlace), JSON, y modelo 3D en GLB y STL.
 - **Atajos**: Ctrl+Z / Ctrl+Y deshacer y rehacer, 1 a 6 vistas, P puntos,
   R diseño al azar, H historial, B comparar, C conducir, G garaje. El botón **?** abre la ayuda.
-- **Móvil**: el panel es una hoja inferior (botón ☰) y los puntos son más grandes.
+- **Móvil**: pestañas grandes abajo (Forma, Pintura, Piezas, Escena, Más);
+  cada una abre solo su parte del panel. Los puntos son más grandes.
+- **Calidad de imagen** (Escena): automática (baja sola si el móvil va a
+  tirones), alta, media o baja.
+- **Versión nueva**: si despliegas mientras alguien tiene la app abierta, le
+  sale un aviso para actualizar (`version.json`, que escribe la compilación).
 
 ## Desarrollo
 
@@ -74,7 +88,8 @@ npm install
 npm run dev       # app en local
 npm run galeria   # servidor de la galería (otra terminal); /api ya va a él
 npm run build     # genera dist/
-npm test          # compila y prueba la app en un navegador sin pantalla
+npm run lint      # revisión automática del código (ESLint)
+npm test          # revisa el código, compila y prueba la app en un navegador sin pantalla
 ```
 
 `npm test` arranca la app y una galería de prueba y comprueba lo principal
@@ -105,7 +120,9 @@ src/
   garage/       garaje 3D con Mis diseños
 tests/
   run.mjs       pruebas en navegador (npm test)
-  ui/           panel, barra, galería online, avisos y tutorial
+  ui/           panel (secciones en ui/panel/), barra, pestañas del móvil,
+                piezas con miniaturas, galería online, guía, avisos y tutorial
+  ar/           realidad aumentada
 server/
   galeria.mjs   servidor de la galería (Node, sin dependencias)
 ```
@@ -139,7 +156,15 @@ server/
 - **Probabilidades del coche al azar**: `PROB` en `src/car/random.js`.
 - **Conducción y circuito**: `DRIVE` en `src/drive/Drive.js` y `TRACK` en `src/drive/Track.js`.
 - **Opción de foto**: `PHOTO` en `src/io/export.js` y su control en `buildPhotos` de `src/ui/Panel.js`.
-- **Sección del panel**: una función `build…()` en `src/ui/Panel.js`.
+- **Sección del panel**: un archivo en `src/ui/panel/` con su `build…()`,
+  en `SECCIONES` y su llamada en el constructor de `src/ui/Panel.js`.
+- **Pestaña del móvil**: `PESTANAS` en `src/ui/MobileTabs.js`.
+- **Esquema de colores que combinan**: `ESQUEMAS` en `src/car/harmony.js`.
+- **Nivel de calidad**: `CALIDADES` en `src/core/quality.js`.
+- **Estilos y escenarios de la guía**: `ESTILOS` y `ESCENARIOS_GUIA` en `src/ui/Welcome.js`.
+- **Reacciones**: `LIMITES.reacciones` en `server/galeria.mjs` y `REACCIONES` en `src/ui/Gallery.js`.
+- **Palabras no permitidas**: `PALABRAS_POR_DEFECTO` en `server/galeria.mjs`, o
+  un `palabras.json` en la carpeta de datos de la galería.
 - **Botón de la barra**: una entrada en `buttons` de `src/ui/Toolbar.js`.
 - **Opción nueva del diseño**: añádela a `DEFAULT_DESIGN` (`src/App.js`); los
   diseños guardados antes la toman con su valor por defecto. Si es solo de
@@ -165,7 +190,12 @@ cd ~/cookyecatcars && git pull && npm ci && npm run build \
   && sudo chown -R www-data:www-data $DESTINO
 ```
 
-La app usa rutas relativas: funciona desde cualquier subcarpeta.
+La app usa rutas relativas: funciona desde cualquier subcarpeta. Para que el
+enlace de la app salga con foto al compartirlo, compila con su dirección
+pública: `APP_URL=https://tu-dominio/cars npm run build` (rellena `og:image`).
+
+Cabeceras de seguridad y caché: `server/nginx-app.conf` (cambia `/cars/` por
+tu carpeta y ponlo dentro del `server` del sitio).
 
 ### Galería online
 
@@ -213,6 +243,13 @@ Copia de seguridad diaria (a las 4:00, guarda 14 días), con `sudo crontab -e`:
 ```cron
 0 4 * * * tar czf /var/backups/cookyecat-galeria-$(date +\%F).tgz -C /var/lib cookyecat-galeria && find /var/backups -name 'cookyecat-galeria-*.tgz' -mtime +14 -delete
 ```
+
+Copia fuera del VPS: `server/copia-fuera.sh` (por rsync/ssh a otro equipo;
+instrucciones dentro del archivo).
+
+En *Moderar* también salen los fallos de la app que llegan de los
+dispositivos (sin datos personales) y lo más usado (bases, piezas,
+escenarios y dibujos).
 
 Para recuperar una copia: para el servicio, descomprime con
 `sudo tar xzf /var/backups/cookyecat-galeria-AAAA-MM-DD.tgz -C /var/lib` y vuelve a arrancarlo.

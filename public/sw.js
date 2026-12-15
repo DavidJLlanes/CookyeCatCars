@@ -1,10 +1,10 @@
 // Service worker de CookyeCat Cars: la app funciona sin conexión.
 // - Página: primero la red (para coger la última versión); sin red, la guardada.
 // - Archivos (JS, CSS, iconos): de la caché y se actualizan por detrás.
-// - api/ (galería): siempre la red; sin conexión la galería avisa sola.
+// - api/ (galería) y version.json: siempre la red; sin conexión la galería avisa sola.
 // Al cambiar la estrategia, sube VERSION para empezar con una caché limpia.
 
-const VERSION = 'cookyecat-v1';
+const VERSION = 'cookyecat-v2';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(['./', './manifest.webmanifest', './icons/icono-192.png'])));
@@ -19,7 +19,8 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/api/')) return;
+  // La galería y version.json (aviso de versión nueva) van siempre a la red.
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/api/') || url.pathname.endsWith('/version.json')) return;
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then((res) => {
       const copy = res.clone();
