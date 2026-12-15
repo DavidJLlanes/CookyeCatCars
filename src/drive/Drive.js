@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildTrack, onTrack, TRACK } from './Track.js';
+import { buildTrack, nearest, startPose, TRACK } from './Track.js';
 import { device } from '../core/device.js';
 import { sound } from '../core/sound.js';
 
@@ -88,8 +88,9 @@ export class Drive {
     this.batalla = Math.abs(z[0] - z[1]);
     this.radio = car.base.ruedas.radio;
     this.ejeMedio = (z[0] + z[1]) / 2; // las ruedas por delante de esto giran
-    this.pos = new V3(TRACK.radio, 0, 1.6);
-    this.heading = Math.PI; // mirando hacia −z
+    const salida = startPose(); // en la recta de meta, mirando hacia delante
+    this.pos = salida.pos.addScaledVector(new V3(Math.sin(salida.heading), 0, Math.cos(salida.heading)), -2);
+    this.heading = salida.heading;
     this.speed = 0;
     this.steer = 0;
     car.group.position.y = 0;
@@ -161,7 +162,8 @@ export class Drive {
   step(dt) {
     const D = DRIVE;
     const i = this.input;
-    const asfalto = onTrack(this.pos.x, this.pos.z);
+    const cerca = nearest(this.pos.x, this.pos.z);
+    const asfalto = cerca.d < TRACK.ancho / 2 + 0.2;
     const max = asfalto ? D.maxima : D.maxima * 0.5;
     let v = this.speed;
     if (i.arriba) v += D.aceleracion * dt;
@@ -181,9 +183,9 @@ export class Drive {
     this.pos.x += Math.sin(this.heading) * v * dt;
     this.pos.z += Math.cos(this.heading) * v * dt;
     // Valla invisible: no se aleja del circuito.
-    const r = Math.hypot(this.pos.x, this.pos.z);
-    if (r > TRACK.limite) {
-      this.pos.multiplyScalar(TRACK.limite / r);
+    const fuera = nearest(this.pos.x, this.pos.z);
+    if (fuera.d > TRACK.margen) {
+      this.pos.sub(fuera.p).setLength(TRACK.margen).add(fuera.p).setY(0);
       this.speed *= 0.3;
     }
     this.place(dt);

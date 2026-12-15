@@ -327,10 +327,18 @@ prueba('conducir: entrar y salir', async ({ app }) => {
   const r = await app(async (a) => {
     await a.startDrive();
     const dentro = a.drive.active;
+    const d = a.drive;
+    d.input.arriba = true;
+    for (let i = 0; i < 60; i++) d.step(1 / 30); // dos segundos recto por la recta de meta
+    d.input.arriba = false;
+    const v = d.speed, x = d.pos.x, z = d.pos.z;
+    const hijos = d.track.children.length;
     a.drive.exit();
-    return { dentro, fuera: !a.drive.active };
+    return { dentro, fuera: !a.drive.active, v, finito: Number.isFinite(x + z), hijos };
   });
   cierto(r.dentro && r.fuera, 'el modo conducir no entra o no sale');
+  cierto(r.v > 8 && r.finito, `el coche no acelera por la pista (${r.v})`);
+  cierto(r.hijos > 50, 'el circuito está casi vacío');
 });
 
 prueba('galería: publicar, votar, reto e imagen en revisión', async ({ app }) => {

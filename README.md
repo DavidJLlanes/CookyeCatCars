@@ -60,7 +60,8 @@ arrastrando puntos, le pones piezas y lo pintas.
   de juguete. iPhone/iPad con AR Quick Look; Android con Chrome (WebXR).
 - **Fotos**: encuadres preparados, fondo transparente, marco con el nombre
   del coche y tres tamaños.
-- **🏁 Conducir** (tecla **C**): da vueltas a un circuito con tu coche.
+- **🏁 Conducir** (tecla **C**): da vueltas con tu coche a un circuito con recta de meta,
+  horquillas, eses, curva rápida y chicane.
   W A S D o flechas, espacio frena, Esc sale. En móvil, botones táctiles.
 - **🌍 Galería online**: publica tu coche, vota, comparte el enlace de cada
   coche (con foto en la vista previa de WhatsApp y redes), ábrelo y
@@ -177,7 +178,8 @@ server/
 - **Tipo de pegatina**: una entrada en `PEGATINAS` de `src/car/stickers.js` (su dibujo en canvas).
 - **Efecto de sonido**: un método en `src/core/sound.js`.
 - **Probabilidades del coche al azar**: `PROB` en `src/car/random.js`.
-- **Conducción y circuito**: `DRIVE` en `src/drive/Drive.js` y `TRACK` en `src/drive/Track.js`.
+- **Conducción y circuito**: `DRIVE` en `src/drive/Drive.js` y `TRACK` en `src/drive/Track.js`
+  (el trazado son los `PUNTOS` en orden de marcha; se redondea solo).
 - **Opción de foto**: `PHOTO` en `src/io/export.js` y su control en `buildPhotos` de `src/ui/Panel.js`.
 - **Sección del panel**: un archivo en `src/ui/panel/` con su `build…()`,
   en `SECCIONES` y su llamada en el constructor de `src/ui/Panel.js`.
