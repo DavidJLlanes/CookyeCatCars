@@ -51,10 +51,10 @@ export const GROUPS = {
  * Para una pieza nueva que choque con otras: añádela a la zona que ocupe.
  */
 export const ZONAS = {
-  techo: { techo: '*', adornoTecho: '*', luces: ['sirena', 'taxi', 'barraTecho'] },
-  colaAlta: { aleron: ['gt', 'biplano', 'cisne'], adornoTrasero: ['ventilador', 'bandera'] },
-  porton: { portaRueda: '*', adornoTrasero: ['cohete'], accesorioTrasero: ['portabicis'] },
-  frenteBajo: { paragolpesDelantero: ['empujador', 'defensa'], adornoFrontal: ['quitanieves', 'dientes'] },
+  techo: { techo: '*', adornoTecho: '*', luces: ['sirena', 'taxi', 'barraTecho', 'rotativo'] },
+  colaAlta: { aleron: ['gt', 'biplano', 'cisne', 'ala'], adornoTrasero: ['ventilador', 'bandera'] },
+  porton: { portaRueda: '*', adornoTrasero: ['cohete'], accesorioTrasero: ['portabicis', 'planchas', 'cofre'] },
+  frenteBajo: { paragolpesDelantero: ['empujador', 'defensa'], adornoFrontal: ['quitanieves', 'dientes', 'colmillos'] },
 };
 
 /** Zonas que ocupa una variante de una ranura. */

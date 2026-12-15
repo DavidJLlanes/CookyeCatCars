@@ -35,6 +35,10 @@ const M = {
   oro: () => mat('oro', () => flat('#f2c230', { metalness: 0.7, roughness: 0.3 })),
   llama: () => mat('llama', () => flat('#ff8a1a', { emissive: '#ff5a00', emissiveIntensity: 1.4 })),
   llamaInt: () => mat('llamaInt', () => flat('#fff07a', { emissive: '#ffe14a', emissiveIntensity: 1.6 })),
+  verde: () => mat('verde', () => flat('#5ee05a')),
+  morado: () => mat('morado', () => flat('#9b5bff', { side: THREE.DoubleSide })),
+  ala: () => mat('ala', () => flat('#ffb3d0', { side: THREE.DoubleSide })),
+  murcielago: () => mat('murcielago', () => flat('#1a1424', { side: THREE.DoubleSide })),
 };
 
 export const adornoTecho = {
@@ -145,6 +149,37 @@ export const adornoTecho = {
         return fin;
       },
     },
+    cresta: {
+      nombre: 'Cresta punk',
+      construir: (s) => {
+        const r = roof(s);
+        const g = new THREE.Group();
+        const n = 7;
+        for (let i = 0; i < n; i++) {
+          const t = i / (n - 1), z = r.z0 - 0.1 + (r.z1 - r.z0 + 0.2) * t, h = 0.22 + Math.sin(t * Math.PI) * 0.14;
+          g.add(mesh(new THREE.ConeGeometry(0.07, h, 4), i % 2 ? M.rosa() : M.verde(), [0, r.y + h / 2 - 0.01, z], [-0.3, 0, 0]));
+        }
+        return g;
+      },
+    },
+    estrella: {
+      nombre: 'Estrella',
+      construir: (s) => {
+        const r = roof(s);
+        const sh = new THREE.Shape();
+        for (let i = 0; i < 10; i++) {
+          const a = Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? 0.12 : 0.28;
+          if (i) sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+          else sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.06, bevelEnabled: false });
+        geo.translate(0, 0, -0.03);
+        const g = new THREE.Group();
+        g.add(mesh(geo, M.oro(), [0, r.y + 0.38, r.z]));
+        g.add(cyl(0.02, 0.02, 0.18, 6, M.oro(), [0, r.y + 0.09, r.z]));
+        return g;
+      },
+    },
   },
 };
 
@@ -204,6 +239,20 @@ export const adornoFrontal = {
         g.add(box(W, 0.04, 0.08, m.metal, [0, p.y0 - 0.06, z + 0.06], [0, 0.12, 0]));
         g.add(pair((sx) => tube([sx * p.w * 0.5, p.y0 + 0.1, p.z], [sx * p.w * 0.45, p.y0 + 0.1, z - 0.05], 0.03, m.metal)));
         return g;
+      },
+    },
+    nariz: {
+      nombre: 'Nariz de payaso',
+      construir: (s, m, car) => {
+        const [x, y, z] = capPoint(car, 'delante', 0.5, 0.55);
+        return mesh(new THREE.IcosahedronGeometry(0.11, 1), m.rojo, [x, y, z + 0.08]);
+      },
+    },
+    colmillos: {
+      nombre: 'Colmillos de vampiro',
+      construir: (s) => {
+        const p = s.parDelantero;
+        return pair((sx) => mesh(new THREE.ConeGeometry(0.06, 0.22, 5), M.blanco(), [sx * p.w * 0.35, p.y0 - 0.06, p.z + 0.03], [Math.PI, 0, 0]));
       },
     },
   },
@@ -271,6 +320,33 @@ export const adornoTrasero = {
         return g;
       },
     },
+    globo: {
+      nombre: 'Globo',
+      construir: (s, m) => {
+        const c = s.cola[3];
+        const x = -c.x * 0.8, y = c.y, z = c.z + 0.05;
+        const g = new THREE.Group();
+        g.add(tube([x, y, z], [x - 0.1, y + 1.0, z - 0.15], 0.005, M.blanco(), 4));
+        g.add(mesh(new THREE.IcosahedronGeometry(0.22, 1), m.rojo, [x - 0.1, y + 1.22, z - 0.15], null, [1, 1.15, 1]));
+        g.add(mesh(new THREE.ConeGeometry(0.04, 0.05, 5), m.rojo, [x - 0.1, y + 0.99, z - 0.15]));
+        return g;
+      },
+    },
+    diablo: {
+      nombre: 'Cola de diablo',
+      construir: (s, m) => {
+        const c = s.cola[4];
+        const pts = [];
+        for (let i = 0; i <= 8; i++) {
+          const t = i / 8;
+          pts.push(new V3(Math.sin(t * 4) * 0.1, c.y - 0.05 + Math.sin(t * Math.PI) * 0.35, c.z - 0.05 - t * 0.7));
+        }
+        const g = new THREE.Group();
+        for (let i = 1; i < pts.length; i++) g.add(tube(pts[i - 1].toArray(), pts[i].toArray(), 0.025, m.rojo));
+        g.add(mesh(new THREE.ConeGeometry(0.1, 0.18, 3), m.rojo, pts[pts.length - 1].toArray(), [-Math.PI / 2, 0, 0], [1, 1, 0.3]));
+        return g;
+      },
+    },
   },
 };
 
@@ -314,6 +390,39 @@ export const alas = {
         });
       },
     },
+    murcielago: {
+      nombre: 'De murciélago',
+      construir: (s) => {
+        const p = s.body[2][2];
+        const zc = (s.cab[1][1].z + s.cab[2][1].z) / 2;
+        const borde = [[0, 0.3], [0.45, 0.4], [0.95, 0.5], [0.8, 0.1], [0.6, 0.2], [0.4, -0.08], [0.2, 0.02], [0, -0.3]];
+        const geo = new THREE.ShapeGeometry(new THREE.Shape(borde.map(([x, y]) => new THREE.Vector2(x, y))));
+        return pair((sx) => {
+          const g = new THREE.Group();
+          g.position.set(sx * (s.ancho - 0.05), p.y + 0.05, zc);
+          g.scale.x = sx;
+          g.rotation.z = sx * 0.3;
+          g.add(mesh(geo, M.murcielago(), [0, 0, 0], [-Math.PI / 2, 0, 0]));
+          return g;
+        });
+      },
+    },
+    mariposa: {
+      nombre: 'De mariposa',
+      construir: (s) => {
+        const r = roof(s);
+        return pair((sx) => {
+          const g = new THREE.Group();
+          g.position.set(sx * r.w * 0.9, r.y, r.z);
+          g.scale.x = sx;
+          g.rotation.y = 0.5;
+          g.add(mesh(new THREE.CircleGeometry(0.3, 10), M.ala(), [0.3, 0.24, 0.06]));
+          g.add(mesh(new THREE.CircleGeometry(0.2, 10), M.morado(), [0.24, -0.02, -0.04]));
+          g.add(mesh(new THREE.CircleGeometry(0.09, 8), M.morado(), [0.36, 0.3, 0.07]));
+          return g;
+        });
+      },
+    },
   },
 };
 
@@ -351,13 +460,47 @@ export const bujes = {
         return g;
       },
     },
+    cuchillas: {
+      nombre: 'Cuchillas',
+      construir: (s, m, car) => {
+        const { radio: R, ancho: W, x, z } = s.ruedas;
+        const y = R - car.body.position.y;
+        const g = new THREE.Group();
+        for (const zz of z) {
+          g.add(pair((sx) => {
+            const h = new THREE.Group();
+            h.add(cyl(0.06, 0.08, 0.08, 8, m.metal, [sx * (x + W / 2 + 0.04), y, zz], 'x'));
+            h.add(box(0.45, 0.02, 0.07, m.cromo, [sx * (x + W / 2 + 0.3), y, zz]));
+            return h;
+          }));
+        }
+        return g;
+      },
+    },
+    tapacubos: {
+      nombre: 'Tapacubos dorados',
+      construir: (s, m, car) => {
+        const { radio: R, ancho: W, x, z } = s.ruedas;
+        const y = R - car.body.position.y;
+        const g = new THREE.Group();
+        for (const zz of z) {
+          g.add(pair((sx) => {
+            const h = new THREE.Group();
+            h.add(cyl(R * 0.6, R * 0.6, 0.03, 12, M.oro(), [sx * (x + W / 2 + 0.02), y, zz], 'x'));
+            h.add(mesh(new THREE.ConeGeometry(R * 0.2, 0.08, 8), M.oro(), [sx * (x + W / 2 + 0.07), y, zz], [0, 0, sx * -Math.PI / 2]));
+            return h;
+          }));
+        }
+        return g;
+      },
+    },
   },
 };
 
 /** Neón bajo el coche: tira de luz y reflejo en el suelo. */
 function neon(color) {
   return {
-    nombre: { '#22a7ff': 'Azul', '#ff3fb4': 'Rosa', '#39ff6a': 'Verde', '#b44bff': 'Morado' }[color],
+    nombre: { '#22a7ff': 'Azul', '#ff3fb4': 'Rosa', '#39ff6a': 'Verde', '#b44bff': 'Morado', '#ffd21a': 'Amarillo', '#ff2a2a': 'Rojo', '#f2f6ff': 'Blanco' }[color],
     construir: (s, m, car) => {
       const tira = mat(`neon${color}`, () => new THREE.MeshBasicMaterial({ color }));
       const brillo = mat(`brillo${color}`, () => new THREE.MeshBasicMaterial({ color, alphaMap: mat('halo', () => radialTexture(0.15, 1)), transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -388,5 +531,8 @@ export const neones = {
     rosa: neon('#ff3fb4'),
     verde: neon('#39ff6a'),
     morado: neon('#b44bff'),
+    amarillo: neon('#ffd21a'),
+    rojo: neon('#ff2a2a'),
+    blanco: neon('#f2f6ff'),
   },
 };

@@ -31,24 +31,56 @@ export const antena = {
         return g;
       },
     },
+    bola: {
+      nombre: 'Con bola',
+      construir: (s, m) => {
+        const c = s.cab[0][1];
+        const x = -(c.x + 0.02), y = c.y, z = c.z - 0.05;
+        const g = new THREE.Group();
+        g.add(cyl(0.025, 0.03, 0.04, 6, m.plastico, [x, y + 0.02, z]));
+        g.add(tube([x, y, z], [x, y + 0.55, z - 0.05], 0.006, m.plastico, 4));
+        const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.05, 1), m.accesorio);
+        ball.position.set(x, y + 0.58, z - 0.055);
+        g.add(ball);
+        return g;
+      },
+    },
+    cb: {
+      nombre: 'Emisora en el paragolpes',
+      construir: (s, m) => {
+        const p = s.parTrasero;
+        const x = -p.w * 0.85, y = p.y1, z = p.z + 0.06;
+        const g = new THREE.Group();
+        g.add(box(0.06, 0.04, 0.06, m.metal, [x, y + 0.02, z]));
+        g.add(cyl(0.02, 0.02, 0.12, 6, m.plastico, [x, y + 0.1, z]));
+        g.add(tube([x, y + 0.16, z], [x, y + 1.7, z + 0.1], 0.007, m.plastico, 4));
+        return g;
+      },
+    },
   },
 };
+
+/** Faldillas tras cada rueda: material, alto (en radios) y placa cromada. */
+function mudflaps(mat, alto = 0.75, placa = false) {
+  return (s, m) => {
+    const { radio: R, ancho: W, x, z } = s.ruedas;
+    const y = R * (0.925 - alto / 2);
+    const g = new THREE.Group();
+    for (const zz of z) {
+      g.add(pair((sx) => box(W * 0.9, R * alto, 0.02, m[mat], [sx * x, y, zz - R * 1.1])));
+      if (placa) g.add(pair((sx) => box(W * 0.5, R * 0.12, 0.01, m.cromo, [sx * x, y - R * alto * 0.25, zz - R * 1.1 - 0.015])));
+    }
+    return g;
+  };
+}
 
 export const faldillas = {
   nombre: 'Faldillas',
   orden: 57,
   variantes: {
-    faldillas: {
-      nombre: 'Faldillas tras las ruedas',
-      construir: (s, m) => {
-        const { radio: R, ancho: W, x, z } = s.ruedas;
-        const g = new THREE.Group();
-        for (const zz of z) {
-          g.add(pair((sx) => box(W * 0.9, R * 0.75, 0.02, m.plastico, [sx * x, R * 0.55, zz - R * 1.1])));
-        }
-        return g;
-      },
-    },
+    faldillas: { nombre: 'Faldillas tras las ruedas', construir: mudflaps('plastico') },
+    rojas: { nombre: 'Rojas', construir: mudflaps('rojo') },
+    largas: { nombre: 'Largas con placa', construir: mudflaps('plastico', 0.85, true) },
   },
 };
 
@@ -95,6 +127,31 @@ export const caja = {
         g.add(tube([-W * 0.9, top, z], [W * 0.9, top, z], r, m.metal));
         g.add(pair((sx) => cyl(0.06, 0.06, 0.05, 8, m.faro, [sx * W * 0.4, top + 0.07, z + 0.03], 'z')));
         g.add(pair((sx) => box(0.13, 0.13, 0.06, m.plastico, [sx * W * 0.4, top + 0.07, z])));
+        return g;
+      },
+    },
+    herramientas: {
+      nombre: 'Caja de herramientas',
+      construir: (s, m, car) => {
+        const l = car.byId.cajaLateral.verts;
+        const top = l[0][2].y, W = l[0][0].x * 2;
+        const z = car.byId.cajaFrontal.verts[1][0].z - 0.17;
+        const g = new THREE.Group();
+        g.add(box(W + 0.04, 0.16, 0.3, m.cromo, [0, top + 0.06, z]));
+        g.add(box(W * 0.9, 0.01, 0.01, m.rejilla, [0, top + 0.12, z - 0.151]));
+        g.add(pair((sx) => box(0.06, 0.02, 0.02, m.plastico, [sx * W * 0.3, top + 0.09, z - 0.16])));
+        return g;
+      },
+    },
+    tapa: {
+      nombre: 'Tapa rígida',
+      construir: (s, m, car) => {
+        const l = car.byId.cajaLateral.verts, f = car.byId.cajaFrontal.verts;
+        const top = l[0][2].y, W = l[0][0].x * 2;
+        const z0 = f[0][0].z, z1 = car.byId.porton.verts[1][0].z;
+        const g = new THREE.Group();
+        g.add(box(W + 0.02, 0.05, z0 - z1, m.pintura, [0, top + 0.02, (z0 + z1) / 2]));
+        g.add(box(0.2, 0.02, 0.03, m.cromo, [0, top + 0.03, z1 - 0.01]));
         return g;
       },
     },
@@ -158,6 +215,35 @@ export const accesorioTrasero = {
         g.add(tube([-0.36, by, bz], [0, by + 0.18, bz], 0.014, m.franja));
         g.add(tube([0, by + 0.18, bz], [0.36, by, bz], 0.014, m.franja));
         g.add(tube([-0.05, by, bz], [0, by + 0.18, bz], 0.014, m.franja));
+        return g;
+      },
+    },
+    planchas: {
+      nombre: 'Planchas de arena',
+      construir: (s, m) => {
+        const c = s.cola, r = s.cab[s.cab.length - 1];
+        const z = Math.min(c[2].z, r[2].z) - 0.04;
+        const y0 = c[1].y + 0.12, y1 = Math.max(y0 + 0.45, s.cab[2][2].y - 0.25);
+        return pair((sx) => {
+          const g = new THREE.Group();
+          const x = sx * 0.22;
+          g.add(box(0.28, y1 - y0, 0.03, m.accesorio, [x, (y0 + y1) / 2, z]));
+          for (let y = y0 + 0.08; y < y1 - 0.04; y += 0.1) g.add(box(0.2, 0.025, 0.02, m.plastico, [x, y, z - 0.02]));
+          return g;
+        });
+      },
+    },
+    cofre: {
+      nombre: 'Cofre de enganche',
+      construir: (s, m) => {
+        const c = s.cola, p = s.parTrasero;
+        const W = c[1].x * 1.5, z = p.z - 0.32;
+        const g = new THREE.Group();
+        g.add(box(0.06, 0.06, 0.3, m.metal, [0, p.y0 + 0.05, p.z - 0.12]));
+        g.add(box(W, 0.04, 0.42, m.metal, [0, p.y0 + 0.1, z]));
+        g.add(box(W * 0.95, 0.36, 0.38, m.plastico, [0, p.y0 + 0.3, z]));
+        g.add(box(W * 0.5, 0.02, 0.02, m.cromo, [0, p.y0 + 0.36, z - 0.195]));
+        g.add(pair((sx) => box(0.06, 0.04, 0.02, m.piloto, [sx * W * 0.42, p.y0 + 0.2, z - 0.195])));
         return g;
       },
     },

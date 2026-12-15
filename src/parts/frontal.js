@@ -79,6 +79,31 @@ export const paragolpesDelantero = {
         return g;
       },
     },
+    labio: {
+      nombre: 'Con labio de goma',
+      construir: (s, m) => {
+        const p = s.parDelantero;
+        const g = new THREE.Group();
+        const h = p.y1 - p.y0, zc = p.z - 0.1;
+        g.add(box(p.w * 2, h, 0.22, m.pintura, [0, p.y0 + h / 2, zc]));
+        g.add(box(p.w * 2 + 0.04, 0.05, 0.1, m.plastico, [0, p.y0 - 0.01, p.z + 0.02], [-0.3, 0, 0]));
+        g.add(box(p.w * 1.1, h * 0.3, 0.03, m.rejilla, [0, p.y0 + h * 0.45, p.z + 0.005]));
+        return g;
+      },
+    },
+    clasico: {
+      nombre: 'Cromado clásico',
+      construir: (s, m) => {
+        const p = s.parDelantero;
+        const g = new THREE.Group();
+        const h = p.y1 - p.y0, zc = p.z - 0.1;
+        g.add(box(p.w * 2, h * 0.42, 0.2, m.plastico, [0, p.y0 + h * 0.21, zc]));
+        g.add(box(p.w * 2 + 0.08, h * 0.6, 0.2, m.cromo, [0, p.y0 + h * 0.7, zc]));
+        g.add(pair((sx) => box(0.07, h * 1.1, 0.1, m.cromo, [sx * p.w * 0.45, p.y0 + h * 0.55, p.z + 0.02])));
+        g.add(box(0.36, Math.min(0.1, h * 0.36), 0.02, m.matricula, [0, p.y0 + h * 0.2, p.z + 0.005]));
+        return g;
+      },
+    },
   },
 };
 
@@ -153,6 +178,31 @@ export const luces = {
         const n = 4;
         for (let i = 0; i < n; i++) g.add(box((W / n) * 0.8, 0.055, 0.02, m.faro, [-W / 2 + (W * (i + 0.5)) / n, y, z + 0.055]));
         g.add(pair((sx) => box(0.04, 0.08, 0.06, m.plastico, [sx * W * 0.42, y - 0.06, z])));
+        return g;
+      },
+    },
+    antiniebla: {
+      nombre: 'Antiniebla en el paragolpes',
+      construir: (s, m) => {
+        const p = s.parDelantero;
+        const h = p.y1 - p.y0;
+        return pair((sx) => {
+          const g = new THREE.Group();
+          g.add(box(0.16, 0.08, 0.04, m.plastico, [sx * p.w * 0.7, p.y0 + h * 0.35, p.z + 0.03]));
+          g.add(box(0.13, 0.055, 0.02, m.faro, [sx * p.w * 0.7, p.y0 + h * 0.35, p.z + 0.055]));
+          return g;
+        });
+      },
+    },
+    rotativo: {
+      nombre: 'Rotativo naranja',
+      construir: (s, m) => {
+        const a = s.cab[1][2], b = s.cab[2][2];
+        const y = Math.max(a.y, b.y), z = a.z + (b.z - a.z) * 0.3;
+        const g = new THREE.Group();
+        g.add(cyl(0.1, 0.11, 0.04, 10, m.plastico, [0, y + 0.02, z]));
+        g.add(cyl(0.08, 0.09, 0.14, 10, m.intermitente, [0, y + 0.11, z]));
+        g.add(cyl(0.06, 0.08, 0.025, 10, m.plastico, [0, y + 0.19, z]));
         return g;
       },
     },

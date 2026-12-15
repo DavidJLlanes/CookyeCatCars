@@ -80,6 +80,36 @@ prueba('todas las bases se construyen', async ({ app }) => {
   igual(r, [], 'bases sin bloques');
 });
 
+prueba('todas las piezas se construyen en todas las bases', async ({ app }) => {
+  const r = await app((a) => {
+    const { BASES, SLOTS, Box3 } = a.modules;
+    const malas = [];
+    let hechas = 0;
+    for (const base of Object.keys(BASES)) {
+      a.setBase(base);
+      for (const [slot, def] of Object.entries(SLOTS)) {
+        if (def.disponible && !def.disponible(a.car)) continue;
+        for (const v of Object.keys(def.variantes)) {
+          try {
+            a.car.setParts({ [slot]: v });
+            const obj = a.car.partsGroup.children.find((o) => o.userData.ranura === slot);
+            const caja = obj && new Box3().setFromObject(obj);
+            const tam = caja && Math.max(...caja.getSize(caja.min.clone()).toArray());
+            if (!obj || !Number.isFinite(tam) || tam <= 0 || tam > 12) malas.push(`${base}/${slot}/${v} (${tam})`);
+            hechas++;
+          } catch (e) {
+            malas.push(`${base}/${slot}/${v}: ${e.message}`);
+          }
+        }
+      }
+    }
+    a.car.setParts({});
+    return { malas, hechas };
+  });
+  igual(r.malas, [], 'piezas que fallan');
+  cierto(r.hechas > 1000, `pocas piezas probadas (${r.hechas})`);
+});
+
 prueba('🎲 cambia el diseño pero no la base ni la escena', async ({ app }) => {
   const r = await app((a) => {
     a.setBase('suv'); a.design.escenario = 'bosque'; a.applyLook();
@@ -385,7 +415,12 @@ const procesos = [
   lanzar(process.execPath, ['server/galeria.mjs'], { GALERIA_PUERTO: PUERTO_GALERIA, GALERIA_DATOS: datos, GALERIA_CLAVE: 'pruebas' }),
   lanzar(process.execPath, [path.join(RAIZ, 'node_modules/vite/bin/vite.js'), 'preview', '--port', PUERTO_APP, '--strictPort'], { GALERIA_PUERTO: PUERTO_GALERIA }),
 ];
-const cerrar = () => { for (const p of procesos) p.kill(); fs.rmSync(datos, { recursive: true, force: true }); };
+// La galería puede estar escribiendo aún al cerrarse: si la carpeta no se
+// deja borrar, se queda en /tmp (no es un fallo de las pruebas).
+const cerrar = () => {
+  for (const p of procesos) p.kill();
+  try { fs.rmSync(datos, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* se queda en /tmp */ }
+};
 process.on('exit', cerrar);
 
 let fallos = 0;

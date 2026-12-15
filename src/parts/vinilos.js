@@ -188,5 +188,26 @@ export const vinilos = {
     dorsal: { nombre: 'Dorsal de carreras', construir: dorsal },
     huellas: { nombre: 'Huellas de gato', construir: huellas },
     bitono: { nombre: 'Bitono (parte baja)', construir: bitono },
+    triple: { nombre: 'Tres franjas', construir: stripes([-0.2, 0, 0.2], 0.08) },
+    finas: { nombre: 'Dos franjas finas', construir: stripes([-0.26, 0.26], 0.05) },
+    rayo: {
+      nombre: 'Rayo lateral',
+      construir: (s, m, car) => {
+        const z0 = s.frente[1].z - 0.3, z1 = s.cola[1].z + 0.3, n = 6;
+        const pts = [];
+        for (let i = 0; i <= n; i++) {
+          const p = sidePoint(car, z0 + ((z1 - z0) * i) / n, 1, i % 2 ? 0.3 : 0.85);
+          if (p) pts.push(p);
+        }
+        return pair((sx) => {
+          const g = new THREE.Group();
+          for (let i = 1; i < pts.length; i++) {
+            const a = pts[i - 1], b = pts[i];
+            g.add(segBox([sx * (a.x + 0.015), a.y, a.z], [sx * (b.x + 0.015), b.y, b.z], 0.012, 0.07, m.franja));
+          }
+          return g;
+        });
+      },
+    },
   },
 };

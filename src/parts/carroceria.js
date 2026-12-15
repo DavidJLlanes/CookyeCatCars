@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, cyl, tube, pair, sidePoint } from './util.js';
+import { box, cyl, tube, pair, segBox, sidePoint, topSurface } from './util.js';
 
 // Alerones, capó, techo, laterales, retrovisores y snorkel.
 
@@ -69,6 +69,29 @@ export const aleron = {
         return box(r.x * 2, 0.035, 0.26, m.techo, [0, r.y + 0.01, r.z - 0.1], [-0.12, 0, 0]);
       },
     },
+    lamas: {
+      nombre: 'Tres lamas',
+      construir: (s, m) => {
+        const a = s.deck(0.55);
+        const w = a.w * 2 * 0.9;
+        const g = new THREE.Group();
+        for (let i = 0; i < 3; i++) g.add(box(w, 0.025, 0.14, m.plastico, [0, a.y + 0.1 + i * 0.06, a.z - 0.02 - i * 0.07], [0.25, 0, 0]));
+        g.add(pair((sx) => box(0.025, 0.26, 0.36, m.pintura, [sx * w / 2, a.y + 0.14, a.z - 0.08])));
+        return g;
+      },
+    },
+    ala: {
+      nombre: 'Ala delta',
+      construir: (s, m) => {
+        const a = s.deck(0.5);
+        const w = a.w * 2 * 1.1;
+        const g = new THREE.Group();
+        g.add(box(w, 0.04, 0.34, m.pintura, [0, a.y + 0.45, a.z - 0.1], [0.15, 0, 0]));
+        g.add(box(0.04, 0.45, 0.4, m.pintura, [0, a.y + 0.22, a.z - 0.05]));
+        g.add(pair((sx) => box(0.03, 0.22, 0.46, m.plastico, [sx * w / 2, a.y + 0.4, a.z - 0.12], [0, 0, sx * -0.2])));
+        return g;
+      },
+    },
   },
 };
 
@@ -131,6 +154,28 @@ export const capo = {
         const a = s.body[1][3], b = s.cab[0][1];
         const z = (a.z + b.z) / 2, y = (a.y + b.y) / 2 + 0.015;
         return pair((sx) => box(0.24, 0.02, 0.32, m.rejilla, [sx * a.x * 0.62, y, z]));
+      },
+    },
+    cierres: {
+      nombre: 'Cierres de carreras',
+      construir: (s, m, car) => {
+        const p = s.lerp(s.body, 0, 1, 4, 0.5);
+        return pair((sx) => {
+          const x = sx * s.frente[3].x * 0.6, z = p.z;
+          const y = topSurface(car, x, z) ?? p.y;
+          const g = new THREE.Group();
+          g.add(cyl(0.035, 0.035, 0.02, 8, m.cromo, [x, y + 0.01, z]));
+          g.add(box(0.02, 0.015, 0.09, m.cromo, [x, y + 0.025, z - 0.045]));
+          return g;
+        });
+      },
+    },
+    protector: {
+      nombre: 'Protector antibichos',
+      construir: (s, m, car) => {
+        const p = s.lerp(s.body, 0, 1, 4, 0.3);
+        const y = topSurface(car, 0, p.z) ?? p.y;
+        return box(s.frente[3].x * 1.7, 0.012, 0.16, m.cristal, [0, y + 0.05, p.z], [-0.5, 0, 0]);
       },
     },
   },
@@ -294,6 +339,45 @@ export const techo = {
         return g;
       },
     },
+    bicis: {
+      nombre: 'Dos bicis',
+      construir: (s, m) => {
+        const p1 = s.cab[1][2], p2 = s.cab[2][2];
+        const W = Math.min(p1.x, p2.x) * 2, y = Math.max(p1.y, p2.y), z = (p1.z + p2.z) / 2;
+        const g = new THREE.Group();
+        for (const t of [0.25, 0.75]) g.add(box(W, 0.04, 0.06, m.plastico, [0, y + 0.06, p1.z + (p2.z - p1.z) * t]));
+        for (const sx of [-1, 1]) {
+          const x = sx * W * 0.25, by = y + 0.3;
+          g.add(box(0.04, 0.03, 0.95, m.metal, [x, y + 0.095, z]));
+          for (const dz of [-0.36, 0.36]) {
+            const w = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.018, 4, 12), m.plastico);
+            w.position.set(x, by, z + dz);
+            w.rotation.y = Math.PI / 2;
+            g.add(w);
+          }
+          g.add(tube([x, by, z - 0.36], [x, by + 0.18, z], 0.014, m.franja));
+          g.add(tube([x, by + 0.18, z], [x, by, z + 0.36], 0.014, m.franja));
+          g.add(tube([x, by, z - 0.05], [x, by + 0.18, z], 0.014, m.franja));
+          g.add(box(0.03, 0.02, 0.1, m.plastico, [x, by + 0.22, z + 0.02]));
+        }
+        return g;
+      },
+    },
+    equipaje: {
+      nombre: 'Maletas atadas',
+      construir: (s, m) => {
+        const p1 = s.cab[1][2], p2 = s.cab[2][2];
+        const L = Math.abs(p1.z - p2.z) * 0.8, W = Math.min(p1.x, p2.x) * 1.8;
+        const y = Math.max(p1.y, p2.y) + 0.06, z = (p1.z + p2.z) / 2;
+        const g = new THREE.Group();
+        g.add(pair((sx) => box(0.05, 0.05, L, m.plastico, [sx * W / 2, y, z])));
+        g.add(box(W * 0.45, 0.24, L * 0.42, m.accesorio, [-W * 0.22, y + 0.14, z + L * 0.2]));
+        g.add(box(W * 0.42, 0.2, L * 0.38, m.rojo, [W * 0.22, y + 0.12, z - L * 0.18]));
+        g.add(box(W * 0.5, 0.14, L * 0.3, m.tela, [0, y + 0.33, z + 0.02]));
+        for (const dz of [-L * 0.25, L * 0.25]) g.add(box(W, 0.015, 0.04, m.plastico, [0, y + 0.27, z + dz]));
+        return g;
+      },
+    },
   },
 };
 
@@ -340,6 +424,35 @@ export const laterales = {
         });
       },
     },
+    molduras: {
+      nombre: 'Molduras cromadas',
+      construir: (s, m) => {
+        const pts = s.body.map((r) => new THREE.Vector3().lerpVectors(r[1], r[2], 0.45));
+        return pair((sx) => {
+          const g = new THREE.Group();
+          for (let i = 1; i < pts.length; i++) {
+            const a = pts[i - 1], b = pts[i];
+            g.add(segBox([sx * (a.x + 0.012), a.y, a.z], [sx * (b.x + 0.012), b.y, b.z], 0.025, 0.04, m.cromo));
+          }
+          return g;
+        });
+      },
+    },
+    peldanos: {
+      nombre: 'Peldaños',
+      construir: (s, m) => {
+        const { radio: R, z: [zf, zt] } = s.ruedas;
+        const y = s.body[2][1].y - 0.1, x = s.ancho * 0.9;
+        return pair((sx) => {
+          const g = new THREE.Group();
+          for (const z of [zf - R * 1.45, zt + R * 1.45]) {
+            g.add(box(0.18, 0.03, 0.24, m.metal, [sx * x, y, z]));
+            g.add(box(0.03, 0.12, 0.04, m.metal, [sx * (x - 0.08), y + 0.06, z]));
+          }
+          return g;
+        });
+      },
+    },
   },
 };
 
@@ -378,6 +491,35 @@ export const retrovisores = {
     },
     normales: { nombre: 'Normales', construir: mirror(false) },
     deportivos: { nombre: 'Deportivos', construir: mirror(true) },
+    redondos: {
+      nombre: 'Redondos cromados',
+      construir: (s, m) => {
+        const p = new THREE.Vector3().lerpVectors(s.cab[0][1], s.cab[1][1], 0.3);
+        return pair((sx) => {
+          const g = new THREE.Group();
+          const x = sx * (p.x + 0.14), y = p.y + 0.12;
+          g.add(tube([sx * p.x, p.y + 0.02, p.z], [x, y, p.z], 0.012, m.cromo, 4));
+          g.add(cyl(0.06, 0.06, 0.03, 10, m.cromo, [x, y, p.z], 'z'));
+          g.add(cyl(0.05, 0.05, 0.01, 10, m.cristal, [x, y, p.z - 0.018], 'z'));
+          return g;
+        });
+      },
+    },
+    camion: {
+      nombre: 'Grandes de camión',
+      construir: (s, m) => {
+        const p = new THREE.Vector3().lerpVectors(s.cab[0][1], s.cab[1][1], 0.25);
+        return pair((sx) => {
+          const g = new THREE.Group();
+          const x = sx * (p.x + 0.24);
+          g.add(tube([sx * p.x, p.y + 0.02, p.z], [x, p.y + 0.02, p.z], 0.015, m.metal, 4));
+          g.add(tube([x, p.y - 0.02, p.z], [x, p.y + 0.4, p.z], 0.015, m.metal, 4));
+          g.add(box(0.14, 0.34, 0.05, m.plastico, [x + sx * 0.03, p.y + 0.19, p.z]));
+          g.add(box(0.12, 0.3, 0.01, m.cristal, [x + sx * 0.03, p.y + 0.19, p.z - 0.027]));
+          return g;
+        });
+      },
+    },
   },
 };
 
@@ -416,6 +558,21 @@ export const snorkel = {
         head.position.y += 0.02;
         g.add(head);
         g.add(box(0.1, 0.07, 0.02, m.rejilla, [head.position.x, head.position.y, head.position.z + 0.105]));
+        return g;
+      },
+    },
+    corto: {
+      nombre: 'Corto con seta',
+      construir: (s, m, car) => {
+        const z = s.cab[0][2].z + 0.02;
+        const sh = sidePoint(car, z, 2, 0) ?? s.body[1][2];
+        const te = sidePoint(car, z, 2, 1) ?? s.body[1][3];
+        const x = sh.x + 0.05, y0 = sh.y - 0.14, y1 = te.y + 0.3;
+        const g = new THREE.Group();
+        g.add(tube([x, y0, z], [x, y1, z], 0.045, m.plastico));
+        g.add(box(0.04, 0.16, 0.12, m.plastico, [x - 0.03, y0 + 0.05, z]));
+        g.add(cyl(0.1, 0.06, 0.09, 8, m.plastico, [x, y1 + 0.04, z]));
+        g.add(cyl(0.11, 0.11, 0.025, 8, m.rejilla, [x, y1 + 0.09, z]));
         return g;
       },
     },
