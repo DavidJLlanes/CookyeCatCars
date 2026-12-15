@@ -1,5 +1,6 @@
 import { renderImage } from './export.js';
-import { download, slug } from './files.js';
+import { slug } from './files.js';
+import { saveImage } from './saveImage.js';
 import { cardStats, rarity, baseName } from '../car/stats.js';
 
 // Tarjeta de coleccionista: cromo PNG con la foto del coche, su nombre, la
@@ -81,6 +82,6 @@ export async function collectorCard(app, { descargar = true } = {}) {
   g.fillText('🐾 CookyeCat Cars', W / 2, H - 52);
 
   const url = c.toDataURL('image/png');
-  if (descargar) download(url, `tarjeta-${slug(name)}.png`);
+  if (descargar) await saveImage(url, `tarjeta-${slug(name)}.png`, { titulo: name, aviso: `🃏 Tarjeta ${rare.nombre.toLowerCase()} guardada` });
   return { url, stats, rareza: rare.nombre };
 }

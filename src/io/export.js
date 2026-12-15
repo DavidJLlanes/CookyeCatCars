@@ -1,4 +1,5 @@
 import { download, slug } from './files.js';
+import { saveImage } from './saveImage.js';
 
 // Exportar el coche como modelo 3D (GLB para Blender, STL para impresión 3D)
 // y capturas de imagen. Las ayudas del editor se ocultan mientras tanto.
@@ -49,15 +50,23 @@ export const PHOTO = {
 
 /**
  * Foto del coche: encuadre preparado, fondo transparente opcional y marco
- * con el nombre. Descarga el PNG y devuelve su data URL.
+ * con el nombre. La guarda (en móvil, a Fotos; ver io/saveImage.js) y
+ * devuelve su data URL.
  */
 export async function photo(app, opciones = {}) {
   const o = { ...PHOTO, ...opciones };
   const url = renderImage(app, o);
   const final = o.marco ? await addFrame(url, app.design.nombre, o.transparente) : url;
-  download(final, `${slug(app.design.nombre)}.png`);
+  await saveImage(final, `${slug(app.design.nombre)}.png`, { titulo: app.design.nombre, aviso: '📷 Foto guardada' });
   return final;
 }
+
+/**
+ * Lado mayor de una foto, en píxeles. Más grande no se ve mejor y en móvil
+ * puede pasar del límite de memoria del navegador (la imagen sale en blanco
+ * o no se guarda).
+ */
+const LADO_MAX = 4096;
 
 /** Dibuja la escena con las opciones de foto y devuelve el PNG (data URL). */
 export function renderImage(app, { encuadre = 'actual', transparente = false, escala = 2 } = {}) {
@@ -73,7 +82,9 @@ export function renderImage(app, { encuadre = 'actual', transparente = false, es
     vp.floor.visible = false;
   }
   const ratio = renderer.getPixelRatio();
-  renderer.setPixelRatio(ratio * escala);
+  const lado = Math.max(window.innerWidth, window.innerHeight) * ratio;
+  const tope = Math.min(LADO_MAX, renderer.capabilities.maxTextureSize ?? LADO_MAX);
+  renderer.setPixelRatio(ratio * Math.max(1, Math.min(escala, tope / lado)));
   vp.render();
   const url = renderer.domElement.toDataURL('image/png');
   renderer.setPixelRatio(ratio);

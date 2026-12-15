@@ -48,8 +48,8 @@ export const escenaSection = {
     f.add(PHOTO, 'transparente').name('Fondo transparente');
     f.add(PHOTO, 'marco').name('Marco con el nombre');
     f.add(PHOTO, 'escala', { Normal: 1, Grande: 2, 'Muy grande': 4 }).name('Tamaño');
-    f.add({ go: () => photo(this.app).then(() => toast('Foto guardada')) }, 'go').name('📷 Hacer foto');
-    f.add({ card: () => import('../../io/card.js').then(({ collectorCard }) => collectorCard(this.app)).then((r) => toast(`🃏 Tarjeta ${r.rareza.toLowerCase()} guardada`)) }, 'card').name('🃏 Tarjeta de coleccionista');
+    f.add({ go: () => photo(this.app) }, 'go').name('📷 Hacer foto');
+    f.add({ card: () => import('../../io/card.js').then(({ collectorCard }) => collectorCard(this.app)) }, 'card').name('🃏 Tarjeta de coleccionista');
     f.close();
   },
 };

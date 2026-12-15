@@ -148,6 +148,8 @@ server/
   `anima(objeto, fn)` (kit.js). Con paredes alrededor, `distanciaMax` no deja
   salir a la cámara. **Hora del día**: `HORAS` en el mismo archivo. **Cuánto se
   aclara lo que tapa el coche**: constantes de `src/scenes/fade.js`.
+- **Guardar imágenes** (fotos, tarjeta, garaje): `src/io/saveImage.js`. En móvil abre el
+  menú de compartir (→ «Guardar imagen» va a Fotos/Galería); en ordenador descarga.
 - **Dibujo de pintura**: una entrada en `DIBUJOS` de `src/car/patterns.js` (un trozo de GLSL).
 - **Temas de los retos**: `RETOS_POR_DEFECTO` en `server/galeria.mjs`, o un
   `retos.json` en la carpeta de datos de la galería (sin tocar el código).

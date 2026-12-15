@@ -5,7 +5,8 @@ import { BASES } from '../bases/index.js';
 import { misDisenos } from '../io/myDesigns.js';
 import { renderImage } from '../io/export.js';
 import { serialize, cleanDesign } from '../io/design.js';
-import { download, slug } from '../io/files.js';
+import { slug } from '../io/files.js';
+import { saveImage } from '../io/saveImage.js';
 import { toast } from '../ui/Toast.js';
 
 // Garaje 3D: el coche abierto y los de «Mis diseños» aparcados en fila en el
@@ -140,8 +141,7 @@ export class Garage {
 
   photo() {
     const url = renderImage(this.app, { encuadre: 'actual', escala: 2 });
-    download(url, `${slug('garaje-cookyecat')}.png`);
-    toast('📷 Foto del garaje guardada');
+    return saveImage(url, `${slug('garaje-cookyecat')}.png`, { titulo: 'Mi garaje CookyeCat', aviso: '📷 Foto del garaje guardada' });
   }
 
   exit() {
