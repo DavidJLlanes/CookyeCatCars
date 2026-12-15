@@ -47,8 +47,10 @@ arrastrando puntos, le pones piezas y lo pintas.
 - **Escena**: 12 escenarios low-poly con vida (ciudad, bosque, playa,
   desierto, montaña nevada, taller, boxes del circuito, ciudad de noche,
   granja, luna, aparcamiento y parque CookyeCat) o el estudio, con hora del
-  día (mañana, mediodía, atardecer, noche); luz y reflejos, plataforma de
-  escaparate, giro automático y focos de colores.
+  día (mañana, mediodía, atardecer, noche; cada hora trae su luz y sus
+  reflejos); luz y reflejos, plataforma de escaparate, giro automático y
+  focos de colores. Paredes, edificios o árboles que se ponen entre la cámara
+  y el coche se aclaran solos.
 - **🅿️ Garaje 3D** (tecla **G**, o en Guardar y compartir): tus coches de
   *Mis diseños* aparcados juntos, con foto de grupo. Toca un nombre para abrirlo.
 - **📱 Realidad aumentada** (Fotos): el coche en tu salón, en tamaño real o
@@ -116,7 +118,8 @@ src/
   editor/       puntos arrastrables e historial
   io/           guardar, compartir, exportar y fotos
   drive/        modo conducir y circuito
-  scenes/       escenarios de fondo y horas (index.js) y sus piezas low-poly (kit.js)
+  scenes/       escenarios de fondo y horas (index.js), sus piezas low-poly (kit.js)
+                y el aclarado de lo que tapa el coche (fade.js)
   garage/       garaje 3D con Mis diseños
 tests/
   run.mjs       pruebas en navegador (npm test)
@@ -142,7 +145,9 @@ server/
 - **Escenario de fondo**: una entrada en `ESCENARIOS` de `src/scenes/index.js`
   (cielo, niebla, luz y `construir`); árboles, rocas, edificios… en
   `src/scenes/kit.js`. El panel lo lista solo. Lo que se mueve se marca con
-  `anima(objeto, fn)` (kit.js). **Hora del día**: `HORAS` en el mismo archivo.
+  `anima(objeto, fn)` (kit.js). Con paredes alrededor, `distanciaMax` no deja
+  salir a la cámara. **Hora del día**: `HORAS` en el mismo archivo. **Cuánto se
+  aclara lo que tapa el coche**: constantes de `src/scenes/fade.js`.
 - **Dibujo de pintura**: una entrada en `DIBUJOS` de `src/car/patterns.js` (un trozo de GLSL).
 - **Temas de los retos**: `RETOS_POR_DEFECTO` en `server/galeria.mjs`, o un
   `retos.json` en la carpeta de datos de la galería (sin tocar el código).

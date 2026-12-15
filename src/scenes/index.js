@@ -15,6 +15,7 @@ import {
 //     niebla: [color, cerca, lejos] para fundir el suelo con el cielo
 //     estrellas: true              puntos de luz en el cielo (noche)
 //     horaFija: true               no cambia con la hora del día (interiores, la luna)
+//     distanciaMax: m              lo más lejos que se aleja la cámara (si hay paredes)
 //     construir(r) → Group         r: números al azar con semilla
 //   }
 // Deja libre el círculo central (unos 6 m): ahí está el coche.
@@ -70,7 +71,7 @@ export const ESCENARIOS = {
     niebla: ['#f6e3c4', 30, 80],
     construir: (r) => group(
       ground(r, { colores: ['#ead7a6', '#e3cf9c', '#efdcae'], lomas: 0.5 }),
-      anima(mesh(new THREE.CircleGeometry(60, 32, Math.PI * 0.62, Math.PI * 0.76), mat('#2f9fd8', { roughness: 0.25, metalness: 0.1 }), [0, 0.06, -6], [-Math.PI / 2, 0, 0]), (o, t) => { o.position.y = 0.06 + Math.sin(t * 0.8) * 0.05; }),
+      anima(mesh(new THREE.CircleGeometry(60, 32, Math.PI * 0.62, Math.PI * 0.76), mat('#2f9fd8', { roughness: 0.5 }), [0, 0.06, -6], [-Math.PI / 2, 0, 0]), (o, t) => { o.position.y = 0.06 + Math.sin(t * 0.8) * 0.05; }),
       // Olas que llegan a la orilla
       ...Array.from({ length: 4 }, (_, i) => anima(box(14, 0.06, 0.25, mat('#f4fbff'), [0, 0.1, -9]), (o, t) => {
         const k = (t * 0.12 + i / 4) % 1;
@@ -81,8 +82,8 @@ export const ESCENARIOS = {
       })),
       clouds(r, { n: 6, altura: [16, 22] }),
       scatter(r, 9, 9, 22, (rr) => palm(rr)),
-      at(group(cyl(0.05, 0.05, 2.4, 5, mat('#f4f4f0'), [0, 1.2, 0]), cone(1.4, 0.6, 8, mat('#e0525c'), [0, 2.4, 0])), 7, 4),
-      at(group(box(1.8, 0.08, 0.7, mat('#2f6fe4'), [0, 0.3, 0]), box(0.08, 0.3, 0.7, mat('#f4f4f0'), [-0.8, 0.15, 0]), box(0.08, 0.3, 0.7, mat('#f4f4f0'), [0.8, 0.15, 0])), 7.8, 2.6, 0.4),
+      at(group(cyl(0.05, 0.05, 2.4, 5, mat('#f4f4f0'), [0, 1.2, 0]), cone(1.4, 0.6, 8, mat('#e0525c'), [0, 2.4, 0])), 9, 7),
+      at(group(box(1.8, 0.08, 0.7, mat('#2f6fe4'), [0, 0.3, 0]), box(0.08, 0.3, 0.7, mat('#f4f4f0'), [-0.8, 0.15, 0]), box(0.08, 0.3, 0.7, mat('#f4f4f0'), [0.8, 0.15, 0])), 9.8, 5.6, 0.4),
       ball(0.35, mat('#ff7a00'), [-6.5, 0.35, 5]),
       ball(3.2, glow('#ffcf6b', 1.6), [-18, 9, -60]),
     ),
@@ -127,6 +128,7 @@ export const ESCENARIOS = {
   taller: {
     nombre: 'Taller',
     horaFija: true,
+    distanciaMax: 10.5, // la cámara se queda dentro del taller
     entorno: 'estudioClaro',
     cielo: ['#3a3f47', '#5b6069'],
     niebla: ['#4a4f57', 20, 40],
@@ -167,13 +169,14 @@ export const ESCENARIOS = {
 
   noche: {
     nombre: 'Ciudad de noche',
+    horaFija: true, // ya es de noche: las ventanas y los neones están encendidos
     entorno: 'neon',
     cielo: ['#070a1c', '#2a1d4a'],
     niebla: ['#1d1638', 20, 60],
     estrellas: true,
     construir: (r) => group(
       ground(r, { colores: ['#22252c', '#1f2229', '#262a31'], lomas: 0, llano: 60 }),
-      box(60, 0.02, 6, mat('#15171c', { roughness: 0.35, metalness: 0.4 }), [0, 0.01, 0]),
+      box(60, 0.02, 6, mat('#15171c', { roughness: 0.6, metalness: 0.2 }), [0, 0.01, 0]),
       ...Array.from({ length: 12 }, (_, i) => box(1.6, 0.025, 0.18, glow('#ffd27a', 0.6), [-26 + i * 4.8, 0.03, 0])),
       ...[-1, 1].flatMap((s) => Array.from({ length: 9 }, (_, i) => at(building(r, { color: r.pick(['#2b2e3a', '#30283d', '#232a3a']), luz: true, alto: r.range(7, 18) }), -24 + i * 6, s * 9.5, s > 0 ? Math.PI : 0))),
       ...[-1, 1].flatMap((s) => [-16, -2, 12].map((x, i) => {
@@ -287,27 +290,33 @@ export const DEFAULT_ESCENARIO = 'estudio';
 
 // Hora del día de los escenarios al aire libre (los de horaFija no cambian).
 // cielo y niebla sustituyen a los del escenario; sol.intensidad y reflejos
-// multiplican los del entorno de luz. Para otra hora: una entrada más.
+// multiplican los del entorno de luz; entorno (opcional) cambia los reflejos
+// por los de ese entorno de luz (core/environments.js) y su luz de base.
+// Para otra hora: una entrada más.
 export const HORAS = {
   auto: { nombre: 'La del escenario' },
   manana: {
     nombre: 'Mañana',
     cielo: ['#8fc3f0', '#fde9d2'], niebla: '#f6e6d6',
-    sol: { color: '#fff0dc', intensidad: 1.0, posicion: [9, 5, 5] }, reflejos: 1,
+    entorno: 'nublado',
+    sol: { color: '#fff0dc', intensidad: 2.0, posicion: [9, 5, 5] }, reflejos: 0.85,
   },
   mediodia: {
     nombre: 'Mediodía',
     cielo: ['#4d9fe8', '#d6e8f6'],
-    sol: { color: '#ffffff', intensidad: 1.15, posicion: [3, 12, 2] }, reflejos: 1.05,
+    entorno: 'nublado',
+    sol: { color: '#ffffff', intensidad: 2.8, posicion: [3, 12, 2] }, reflejos: 0.9,
   },
   atardecer: {
     nombre: 'Atardecer',
     cielo: ['#3d4c8f', '#ffaa70'], niebla: '#f2a77a',
-    sol: { color: '#ff9e5c', intensidad: 0.95, posicion: [-9, 3, -5] }, reflejos: 0.75, exposicion: 0.95,
+    entorno: 'atardecer',
+    sol: { color: '#ff9e5c', intensidad: 0.7, posicion: [-9, 4, 5] }, reflejos: 0.8, exposicion: 0.95,
   },
   noche: {
     nombre: 'Noche',
     cielo: ['#03050d', '#18203d'], niebla: '#121a33', estrellas: true,
-    sol: { color: '#8fa8ff', intensidad: 0.3, posicion: [-3, 9, 2] }, reflejos: 0.3, exposicion: 0.9,
+    entorno: 'estudioOscuro',
+    sol: { color: '#8fa8ff', intensidad: 0.35, posicion: [-3, 9, 2] }, reflejos: 0.45, exposicion: 0.85,
   },
 };

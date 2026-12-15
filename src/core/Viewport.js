@@ -8,6 +8,7 @@ import { device } from './device.js';
 import { CALIDADES } from './quality.js';
 import { ESCENARIOS, HORAS } from '../scenes/index.js';
 import { mergeByMaterial } from '../car/merge.js';
+import { addFade, fadeUniforms } from '../scenes/fade.js';
 
 // Escena 3D: renderizador, cámara, luces, suelo y bucle de dibujo.
 
@@ -200,7 +201,15 @@ export class Viewport {
         if (suelos.length) g.add(...suelos);
         if (animados.length) g.add(...animados);
         g.userData.animados = animados;
-        g.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.castShadow = false; } });
+        const deSuelo = new Set();
+        for (const o of suelos) o.traverse((m) => deSuelo.add(m));
+        g.traverse((o) => {
+          if (!o.isMesh) return;
+          o.receiveShadow = true;
+          o.castShadow = false;
+          // Lo que no es suelo se aclara si tapa el coche (scenes/fade.js).
+          if (!deSuelo.has(o)) [].concat(o.material).forEach(addFade);
+        });
         g.userData.spec = spec;
         this.sceneryCache.set(key, g);
       }
@@ -257,11 +266,15 @@ export class Viewport {
   applySceneryLook() {
     const g = this.scenery?.visible ? this.scenery : null;
     const spec = g?.userData.spec;
-    const e = ENVIRONMENTS[this.envKey];
+    let e = ENVIRONMENTS[this.envKey];
     if (this.reflector) this.reflector.visible = !g && this.reflejo !== false;
     this.disc.visible = !g;
     this.ground.visible = !g; // el escenario recibe las sombras él mismo
     const hora = spec && !spec.horaFija && this.hora !== 'auto' ? HORAS[this.hora] : null;
+    // Reflejos: los de la hora si la trae (de noche no se refleja un estudio claro).
+    const envHora = hora?.entorno && ENVIRONMENTS[hora.entorno] ? hora.entorno : this.envKey;
+    if (envHora !== this.envKey) e = ENVIRONMENTS[envHora];
+    this.scene.environment = this.envTextures(envHora).env;
     // Luz: la del entorno, cambiada por la hora si la hay.
     this.sun.color.set(hora?.sol.color ?? e.luz.color);
     this.sun.intensity = e.luz.intensidad * (hora?.sol.intensidad ?? 1);
@@ -276,6 +289,8 @@ export class Viewport {
       const [color, cerca, lejos] = spec.niebla ?? ['#ffffff', 40, 90];
       this.scene.fog = spec.niebla || hora ? new THREE.Fog(hora ? (hora.niebla ?? hora.cielo[1]) : color, cerca, lejos) : null;
     }
+    // Escenarios con paredes alrededor: la cámara no sale de ellas.
+    this.orbit.maxDistance = spec?.distanciaMax ?? 22;
     this.placeBlob();
   }
 
@@ -292,6 +307,8 @@ export class Viewport {
     const dt = Math.min(0.1, now - (this.lastTick ?? now));
     this.lastTick = now;
     if (!this.scenery?.visible) return;
+    fadeUniforms.uFadeCam.value.copy(this.camera.position);
+    fadeUniforms.uFadeTarget.value.copy(this.orbit.target);
     for (const o of this.scenery.userData.animados) o.userData.anima(o, now, dt);
   }
 
@@ -343,16 +360,22 @@ export class Viewport {
     return new THREE.CanvasTexture(c);
   }
 
+  /** Reflejos y fondo de un entorno de luz (se hacen una vez). */
+  envTextures(key) {
+    if (!this.envCache.has(key)) {
+      const e = ENVIRONMENTS[key];
+      this.envCache.set(key, { env: studioEnvironment(this.pmrem, e.estudio).texture, bg: gradientBackground(e.degradado) });
+    }
+    return this.envCache.get(key);
+  }
+
   /** Cambia el entorno de luz (ver environments.js). */
   setEnvironment(key) {
     if (!ENVIRONMENTS[key]) key = DEFAULT_ENVIRONMENT;
     const e = ENVIRONMENTS[key];
     if (this.envKey === key) return;
     this.envKey = key;
-    if (!this.envCache.has(key)) {
-      this.envCache.set(key, { env: studioEnvironment(this.pmrem, e.estudio).texture, bg: gradientBackground(e.degradado) });
-    }
-    const cached = this.envCache.get(key);
+    const cached = this.envTextures(key);
     this.scene.environment = cached.env;
     this.scene.background = cached.bg;
     this.scene.environmentIntensity = e.entorno;

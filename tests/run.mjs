@@ -140,6 +140,24 @@ prueba('escenarios y horas del día', async ({ app, errores }) => {
   igual(errores(), [], 'errores al dibujar');
 });
 
+prueba('el escenario no tapa el coche y la noche cambia la luz', async ({ app, errores }) => {
+  const r = await app((a) => {
+    const v = a.viewport;
+    a.design.escenario = 'taller'; a.design.hora = 'auto'; a.applyLook();
+    const taller = v.orbit.maxDistance;
+    a.design.escenario = 'bosque'; a.applyLook(); v.render();
+    const envDia = v.scene.environment, solDia = v.sun.intensity;
+    a.design.hora = 'noche'; a.applyLook(); v.render();
+    const cambia = v.scene.environment !== envDia && v.sun.intensity < solDia;
+    a.design.escenario = 'estudio'; a.design.hora = 'auto'; a.applyLook();
+    return { taller, libre: v.orbit.maxDistance, cambia };
+  });
+  cierto(r.taller < 12, `la cámara sale del taller (${r.taller})`);
+  igual(r.libre, 22, 'distancia sin escenario');
+  cierto(r.cambia, 'la noche no cambia la luz');
+  igual(errores(), [], 'errores al dibujar');
+});
+
 prueba('pinturas con dibujo compilan', async ({ app, errores }) => {
   await app((a) => {
     for (const d of ['camuflaje', 'carbono', 'degradado', 'cuadros', 'puntos', 'rayas', 'tigre', 'ninguno']) {
