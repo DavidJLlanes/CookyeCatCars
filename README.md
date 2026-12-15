@@ -32,6 +32,9 @@ arrastrando puntos, le pones piezas y lo pintas.
 - **◐ Comparar** (mantén pulsado o tecla **B**): enseña la base de serie.
 - **🎲 Diseño al azar** (tecla **R**): colores, ruedas y piezas que encajan,
   sobre la base elegida. La base, la forma y el escenario no cambian.
+- **🧹 Quitar todos los añadidos** (Coche o Piezas): quita piezas extra y pegatinas; deja forma,
+  pintura y ruedas. **↺ Restaurar original** (Coche): el coche de fábrica de su base. Los dos se
+  pueden deshacer.
 - **Plantillas de estilo**: policía, rally, taxi, bomberos y CookyeCat, sobre cualquier base.
 - **🕘 Historial** (tecla **H**): miniaturas de cada paso; toca una para volver a ella.
 - **🃏 Tarjeta coleccionable** (Fotos): PNG con foto, estadísticas y rareza.

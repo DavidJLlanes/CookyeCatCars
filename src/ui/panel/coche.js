@@ -14,6 +14,8 @@ export const cocheSection = {
       app.setBase(id);
       this.refresh(true);
     });
+    f.add({ sin: () => { app.stripExtras(); toast('Coche sin añadidos (puedes deshacer)'); } }, 'sin').name('🧹 Quitar todos los añadidos');
+    f.add({ orig: () => { app.restoreOriginal(); toast('Coche restaurado de fábrica (puedes deshacer)'); } }, 'orig').name('↺ Restaurar original');
     f.add({ azar: () => { app.randomize(); toast(`🎲 ${app.design.nombre}`); } }, 'azar').name('🎲 Diseño al azar (misma base)');
     const tpl = { plantilla: '' };
     f.add(tpl, 'plantilla', { 'Elige un estilo…': '', ...options(PLANTILLAS) }).name('Plantilla de estilo').onChange((k) => {

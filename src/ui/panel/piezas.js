@@ -1,4 +1,5 @@
 import { SLOTS, GROUPS } from '../../parts/index.js';
+import { toast } from '../Toast.js';
 
 // Secciones «Piezas» y «Ajustar pieza».
 // Se mezcla en Panel (ui/Panel.js): `this` es el panel.
@@ -37,6 +38,7 @@ export const piezasSection = {
       if (!(open.get(title) ?? title === 'Frontal')) g.close();
     }
     f.add({ quitar: () => { app.setParts({}); this.refresh(true); } }, 'quitar').name('Volver a las de serie');
+    f.add({ sin: () => { app.stripExtras(); toast('Coche sin añadidos (puedes deshacer)'); } }, 'sin').name('🧹 Quitar todos los añadidos');
     f.add({ ver: () => app.partPicker.open() }, 'ver').name('🧩 Elegir viendo las piezas');
     // Lo primero de la carpeta: se ve sin abrir los grupos.
     f.controllers.at(-1).domElement.parentElement.prepend(f.controllers.at(-1).domElement);

@@ -366,6 +366,39 @@ export class App {
     this.events.emit('design:changed');
   }
 
+  /**
+   * Deja el coche sin añadidos: quita todas las piezas extra, sus ajustes y
+   * colores propios y las pegatinas. Conserva las piezas de serie (como los
+   * retrovisores), la forma, la pintura y las ruedas. Se puede deshacer.
+   */
+  stripExtras() {
+    const d = this.design;
+    Object.assign(d, { piezas: {}, posPiezas: {}, colorPiezas: {}, pegatinas: [] });
+    this.loadBase(d.base, { forma: this.car.getShape() });
+    this.panel?.refresh(true);
+    sound.pop();
+    this.changed();
+  }
+
+  /**
+   * Restaura el coche tal como viene de fábrica en su base: forma, colores,
+   * ruedas y postura de serie, sin piezas ni pegatinas. Se quedan la base,
+   * el nombre, la escena y las opciones de la interfaz. Se puede deshacer.
+   */
+  restoreOriginal() {
+    const keepUI = Object.fromEntries(UI_ONLY.map((k) => [k, this.design[k]]));
+    const { base, nombre, entorno, escenario, hora } = this.design;
+    const b = BASES[base];
+    this.design = {
+      ...structuredClone(DEFAULT_DESIGN), ...keepUI, base, nombre, entorno, escenario, hora,
+      color: b.color, llantas: b.llantas ?? 'disco', neumaticos: b.neumaticos ?? 'calle',
+    };
+    this.loadBase(base);
+    this.panel?.refresh(true);
+    sound.pop();
+    this.changed();
+  }
+
   resetShape() {
     this.car.reset();
     this.handles.rebuild();

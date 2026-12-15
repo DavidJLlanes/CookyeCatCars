@@ -71,6 +71,37 @@ prueba('piezas: poner, quitar y zonas', async ({ app }) => {
   cierto(r.piezas.includes('escape'), 'no se puso el escape');
 });
 
+prueba('quitar añadidos y restaurar el original', async ({ app }) => {
+  const r = await app((a) => {
+    a.setBase('compacto');
+    a.setSlot('escape', 'doble');
+    a.setSlot('techo', 'baca');
+    a.setStickers([{ tipo: 'texto', texto: 'HOLA', color: '#111111', tam: 0.5, giro: 0, espejo: true, ...a.modules.stickers.stickerAt(a.car, 'puerta') }]);
+    a.design.color = '#123456';
+    a.design.llantas = 'gato';
+    a.car.setWheels('gato');
+    const h = a.handles.group.children.find((x) => x.userData.b.id === 'cabina' && x.userData.k === 2 && x.userData.i === 1);
+    a.handles.select(h); h.position.y += 0.3; a.handles.onDrag(); a.changed();
+    const forma = () => +(a.car.byId.cabina.verts[1][2].y - a.car.byId.cabina.rest[1][2].y).toFixed(3);
+    a.stripExtras();
+    const sin = { piezas: a.car.partsGroup.children.map((o) => o.userData.ranura), pegatinas: a.design.pegatinas.length, color: a.design.color, forma: forma() };
+    a.history.undo();
+    const deshecho = Object.keys(a.design.piezas).length;
+    a.restoreOriginal();
+    const orig = { piezas: Object.keys(a.design.piezas).length, color: a.design.color, llantas: a.design.llantas, forma: forma(), base: a.design.base, serie: a.modules.BASES.compacto.color };
+    return { sin, deshecho, orig };
+  });
+  cierto(!r.sin.piezas.includes('escape') && !r.sin.piezas.includes('techo'), 'quedaron piezas añadidas');
+  igual(r.sin.pegatinas, 0, 'quedaron pegatinas');
+  igual(r.sin.color, '#123456', 'sin añadidos no debe cambiar la pintura');
+  cierto(r.sin.forma > 0, 'sin añadidos no debe cambiar la forma');
+  cierto(r.deshecho >= 2, 'no se pudo deshacer');
+  igual(r.orig.piezas, 0, 'el original lleva piezas');
+  igual(r.orig.color, r.orig.serie, 'el original no tiene el color de serie');
+  igual(r.orig.forma, 0, 'el original no tiene la forma de serie');
+  igual(r.orig.base, 'compacto', 'cambió la base');
+});
+
 prueba('todas las bases se construyen', async ({ app }) => {
   const r = await app(async (a) => {
     const malas = [];
